@@ -37,7 +37,7 @@ class ProtriderDataset(Dataset, PCADataset):
     def __init__(self, input_intensities: str, index_col: str, 
                  sa_file: Optional[str] = None,
                  cov_used: Optional[list] = None, log_func: Callable = np.log,
-                 maxNA_filter: float = 0.3, device: torch.device = torch.device('cpu'),
+                 maxNA_filter: float = 0.3, device: torch.device = torch.device('cpu'), dtype: torch.dtype = torch.float64,
                  input_format: str = "proteins_as_rows", likelihood: str = "gaussian"):
         """Initialize ProtriderDataset.
         
@@ -106,10 +106,10 @@ class ProtriderDataset(Dataset, PCADataset):
         self.prot_means_torch = torch.from_numpy(self.prot_means).squeeze(0)
 
         ### Send data to cpu/gpu device
-        self.X = self.X.to(device)
+        self.X = self.X.to(device=device, dtype=dtype)
         self.torch_mask = self.torch_mask.to(device)
-        self.covariates = self.covariates.to(device)
-        self.prot_means_torch = self.prot_means_torch.to(device)
+        self.covariates = self.covariates.to(device=device, dtype=dtype)
+        self.prot_means_torch = self.prot_means_torch.to(device=device, dtype=dtype)
         # self.presence = (~self.torch_mask).long()
 
         if likelihood == "nb":  # raw counts and log size factors: what the negative-binomial loss needs next to the log input

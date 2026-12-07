@@ -1,4 +1,6 @@
 """Configuration loading utilities."""
+import logging
+import os
 import yaml
 import torch
 from pathlib import Path
@@ -6,6 +8,8 @@ from typing import Union, Callable
 from dataclasses import dataclass, field
 from typing import Optional, List, Literal
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 @dataclass
 class ProtriderConfig:
@@ -35,6 +39,7 @@ class ProtriderConfig:
     log_func: Optional[Callable] = field(init=False, repr=False, default=None)
     base_fn: Callable = field(init=False, repr=False, default=None)
     device_torch: torch.device = field(init=False, repr=False, default=None)
+    torch_dtype: torch.dtype = field(init=False, repr=False, default=torch.float64)
     
     # Covariates
     cov_used: Optional[List[str]] = None
@@ -86,7 +91,10 @@ class ProtriderConfig:
     
     # Runtime params
     verbose: bool = False
-    device: Literal["gpu", "cpu"] = "gpu"
+    # "gpu" = cuda when available else cpu (unchanged default); "auto" = cuda > mps > cpu; "mps" = Apple GPU (float32 only, unverified without a Mac)
+    device: Literal["gpu", "cpu", "auto", "mps"] = "gpu"
+    # "float64" (default, reference results) or "float32" (needed on mps; also an option on cpu / cuda)
+    dtype: Literal["float64", "float32"] = "float64"
     n_jobs: int = -1  # Number of parallel jobs, -1 means using all processors
     
     # Model checkpoint path for saving/loading trained models
@@ -221,7 +229,22 @@ class ProtriderConfig:
             raise ValueError(f"Log func {self.log_func_name} not supported.")
         
         # Set PyTorch device
-        self.device_torch = torch.device("cuda" if (torch.cuda.is_available() and self.device == 'gpu') else "cpu")
+        has_mps = hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+        if self.device == "auto":
+            name = "cuda" if torch.cuda.is_available() else ("mps" if has_mps else "cpu")
+        elif self.device == "mps":
+            name = "mps" if has_mps else "cpu"
+        else:
+            name = "cuda" if (torch.cuda.is_available() and self.device == "gpu") else "cpu"
+        if name == "mps":
+            os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")  # unsupported ops fall back to the cpu
+            if self.dtype != "float32":
+                logger.warning("MPS has no float64: using float32")
+                self.dtype = "float32"
+            if self.likelihood == "nb":
+                raise ValueError("likelihood='nb' needs float64 and is not supported on mps; use device='cpu' or 'gpu'")
+        self.device_torch = torch.device(name)
+        self.torch_dtype = torch.float32 if self.dtype == "float32" else torch.float64
     
     def save(self, out_dir: Union[str, Path]) -> None:
         """

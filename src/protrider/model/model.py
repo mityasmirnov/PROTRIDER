@@ -150,7 +150,7 @@ class ProtriderAutoencoder(nn.Module):
 
     def forward(self, x, mask, cond=None):
         if self.presence_absence:
-            presence = (~mask).double()
+            presence = (~mask).to(x.dtype)
             x = torch.stack([x, presence])
             cond = torch.stack([cond, cond])
 
@@ -208,7 +208,7 @@ class MSEBCELoss(nn.Module):
 
     def forward(self, x_hat, x, mask, detached=False):
         if self.presence_absence:
-            presence = (~mask).double()
+            presence = (~mask).to(x.dtype)
             # n = x_hat.shape[1] // 2
             presence_hat = x_hat[1]  # Predicted presence (0–1)
             x_hat = x_hat[0]  # Predicted intensities

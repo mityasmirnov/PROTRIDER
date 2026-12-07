@@ -97,7 +97,7 @@ def load_model(
             prot_means=None,
             presence_absence=presence_absence
         )
-        model.double().to(config.device_torch)
+        model.to(device=config.device_torch, dtype=config.torch_dtype)
         
         # Load state dict
         model.load_state_dict(checkpoint['model_state_dict'])
@@ -497,7 +497,7 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
                                cov_used=config.cov_used,
                                log_func=config.log_func,
                                maxNA_filter=config.max_allowed_NAs_per_protein,
-                               device=config.device_torch,
+                               device=config.device_torch, dtype=config.torch_dtype,
                                input_format=config.input_format,
                                likelihood=config.likelihood)
 
@@ -554,7 +554,7 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
                            init_wPCA=config.init_pca,
                            n_layer=config.n_layers,
                            h_dim=config.h_dim,
-                           device=config.device_torch,
+                           device=config.device_torch, dtype=config.torch_dtype,
                            presence_absence=config.presence_absence if config.n_layers == 1 else False,
                            center_input=config.likelihood == "nb"
                            )

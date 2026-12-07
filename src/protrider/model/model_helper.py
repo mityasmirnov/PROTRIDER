@@ -181,7 +181,7 @@ def find_latent_dim(dataset: ProtriderDataset, method='OHT',
     return q, gs_result
 
 
-def init_model(dataset, latent_dim, init_wPCA=True, n_layer=1, h_dim=None, device=torch.device('cpu'),
+def init_model(dataset, latent_dim, init_wPCA=True, n_layer=1, h_dim=None, device=torch.device('cpu'), dtype=None,
                presence_absence=False, center_input=False):
     """center_input: the encoder subtracts the gene means from its input (no encoder bias) even with the PCA initialisation. Same function as the
     default (the bias is -Vt @ means), but the optimiser sees centred inputs; needed for the NB likelihood with thousands of genes at lr 1e-3."""
@@ -190,7 +190,7 @@ def init_model(dataset, latent_dim, init_wPCA=True, n_layer=1, h_dim=None, devic
     model = ProtriderAutoencoder(in_dim=n_prots, latent_dim=latent_dim, n_layers=n_layer, h_dim=h_dim, n_cov=n_cov,
                                  prot_means=None if (init_wPCA and not center_input) else dataset.prot_means_torch,
                                  presence_absence=presence_absence)
-    model.double().to(device)
+    model.to(device=device, dtype=dtype or dataset.X.dtype)
     if init_wPCA:
         logger.info('\tInitializing model weights with PCA')
         dataset.perform_svd()
@@ -233,7 +233,7 @@ def _inject_outliers(dataset, inj_freq=1e-3, inj_mean=3, inj_sd=1.6, device=torc
     # sd = torch.nanstd(X_trans, dim=0, unbiased=True)
 
     # reverse transform to original space
-    X_injected = torch.tensor(outlier_mask * inj_zscores * sd).to(device) + dataset.X
+    X_injected = torch.tensor(outlier_mask * inj_zscores * sd).to(device=device, dtype=dataset.X.dtype) + dataset.X
 
     # avoid inj outlier to be too strong
     cond = X_injected > max_outlier_value

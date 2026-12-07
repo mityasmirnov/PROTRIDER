@@ -516,3 +516,6 @@ If you use PROTRIDER, please cite:
     url = {https://doi.org/10.1093/bioinformatics/btaf628},
 }
 ```
+
+## Device and precision (Apple silicon patch, unverified on a Mac)
+`device: auto` picks cuda > mps > cpu (default stays `gpu` = cuda if available, else cpu); `device: mps` forces the Apple GPU. MPS has no float64, so it runs float32 (`dtype: float32`; set automatically with a warning) and sets `PYTORCH_ENABLE_MPS_FALLBACK=1`; `likelihood: nb` is float64 only (not on mps). `dtype: float32` is also valid on cpu / cuda. Reference results use float64. `scripts/benchmark_device.py` reports fit time, max |dz| and call overlap against the float64 CPU fit; CPU float64 vs float32 on a 148-sample fit: 18.7 s vs 3.3 s, max |dz| 0.018, call Jaccard 0.998. The mps path itself has NOT been run (no Mac available when written); run the benchmark on cowrd_mac first.
