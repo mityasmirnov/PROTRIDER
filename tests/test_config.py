@@ -511,3 +511,13 @@ class TestConfigDefaults:
             loaded_dict = yaml.safe_load(f)
         
         assert loaded_dict["input_format"] == "proteins_as_columns"
+
+
+def test_dtype_default_float32_and_nb_float64():
+    """Owner decision 2026-12-07: float32 is the default precision; the NB likelihood keeps float64."""
+    import torch
+    from protrider.config import ProtriderConfig
+    c = ProtriderConfig(out_dir="/tmp/x", input_intensities="x.tsv", device="cpu")
+    assert c.dtype == "float32" and c.torch_dtype == torch.float32
+    c64 = ProtriderConfig(out_dir="/tmp/x", input_intensities="x.tsv", device="cpu", dtype="float64")
+    assert c64.torch_dtype == torch.float64

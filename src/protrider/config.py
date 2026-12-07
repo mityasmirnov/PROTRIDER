@@ -93,8 +93,9 @@ class ProtriderConfig:
     verbose: bool = False
     # "gpu" = cuda when available else cpu (unchanged default); "auto" = cuda > mps > cpu; "mps" = Apple GPU (float32 only, unverified without a Mac)
     device: Literal["gpu", "cpu", "auto", "mps"] = "gpu"
-    # "float64" (default, reference results) or "float32" (needed on mps; also an option on cpu / cuda)
-    dtype: Literal["float64", "float32"] = "float64"
+    # "float32" (default since 2026-12-07, owner decision after the non-inferiority benchmark: same calls, |dz| <= 0.03) or "float64" (the former default;
+    # always used for likelihood="nb", whose dispersion fit needs it)
+    dtype: Literal["float64", "float32"] = "float32"
     n_jobs: int = -1  # Number of parallel jobs, -1 means using all processors
     
     # Model checkpoint path for saving/loading trained models
@@ -243,6 +244,8 @@ class ProtriderConfig:
                 self.dtype = "float32"
             if self.likelihood == "nb":
                 raise ValueError("likelihood='nb' needs float64 and is not supported on mps; use device='cpu' or 'gpu'")
+        if self.likelihood == "nb" and self.dtype == "float32" and name != "mps":
+            self.dtype = "float64"  # the NB dispersion fit needs float64
         self.device_torch = torch.device(name)
         self.torch_dtype = torch.float32 if self.dtype == "float32" else torch.float64
     

@@ -106,9 +106,10 @@ def test_load_model(sample_dataset, temp_output_dir):
     
     # Verify model state matches
     for key in model_original.state_dict():
+        loaded = model_loaded.state_dict()[key]  # the default precision is float32 since 2026-12-07: compare in the loaded dtype
         assert torch.allclose(
-            model_original.state_dict()[key],
-            model_loaded.state_dict()[key]
+            model_original.state_dict()[key].to(loaded.dtype),
+            loaded
         ), f"State dict key {key} should match"
 
 
