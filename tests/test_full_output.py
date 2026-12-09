@@ -46,3 +46,18 @@ def test_full_table_with_ci(tmp_path):
     assert r.STABLE_CALL.iloc[1] == False  # noqa: E712  (rate 0.3)
     assert r.STABLE_CALL.iloc[2] == True  # noqa: E712
     assert "STABLE_CALL" not in base.columns
+
+
+def test_full_table_end_to_end_ci(tmp_path):
+    """Real subsampling run (tiny): the full table gets intervals incl. the normalised value, and the stable-call class."""
+    from tests.test_stability import _fast_stability_config, _make_stability_intensities
+    from protrider.stability import run_cohort_stability
+    p = tmp_path / "intensities.tsv"; _make_stability_intensities(p, n_samples=40)
+    cfg = _fast_stability_config(tmp_path, p, cohort_stability=True, cohort_stability_n_runs=3, cohort_stability_min_runs=1)
+    res = run(cfg)[0]
+    bs = run_cohort_stability(cfg, res.to_long_df(include_all=True))
+    d = res.to_full_df(ci=bs)
+    for c in ("PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975", "PROTEIN_ZSCORE_q025", "PROTEIN_outlier_call_rate", "STABLE_CALL"):
+        assert c in d.columns, c
+    m = d.dropna(subset=["PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975"])
+    assert len(m) and (m.PROTEIN_NORM_LOG2INT_q025 <= m.PROTEIN_NORM_LOG2INT_q975 + 1e-9).all()

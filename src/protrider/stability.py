@@ -40,7 +40,8 @@ STABILITY_METRIC_COLUMNS = [
 ROBUST_METRIC_COLUMNS = ["PROTEIN_PVALUE_ROBUST", "PROTEIN_PADJ_ROBUST"]
 
 # Metrics that get confidence intervals in the main summary (never the intensities).
-CI_METRICS = ["PROTEIN_ZSCORE", "PROTEIN_PVALUE", "PROTEIN_PADJ", "PROTEIN_LOG2FC", "PROTEIN_FC"] + ROBUST_METRIC_COLUMNS
+NORM_METRIC_COLUMNS = ["PROTEIN_NORM_LOG2INT"]  # normalised value (Gaussian runs only): exact interval for the absolute back-transform
+CI_METRICS = ["PROTEIN_ZSCORE", "PROTEIN_PVALUE", "PROTEIN_PADJ", "PROTEIN_LOG2FC", "PROTEIN_FC"] + ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS
 
 _SAMPLE_ID_COLUMN_CANDIDATES = ("sample_ID", "sampleID", "sample_id")
 
@@ -356,7 +357,7 @@ def _run_single_stability_iteration(
         result.save(iter_config.out_dir, format="wide")
         result.save(iter_config.out_dir, format="long", include_all=True)
     long_df = result.to_long_df(include_all=True)
-    cols = STABILITY_METRIC_COLUMNS + [c for c in ROBUST_METRIC_COLUMNS if c in long_df.columns]
+    cols = STABILITY_METRIC_COLUMNS + [c for c in ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS if c in long_df.columns]
     return long_df[cols].copy()
 
 
@@ -383,7 +384,7 @@ def _summarize_stability(
 
     agg_parts = [bs_n_observed, outlier_count]
     for col in ["PROTEIN_FC", "PROTEIN_LOG2FC", "PROTEIN_ZSCORE", "PROTEIN_PVALUE", "PROTEIN_PADJ"] + [
-            c for c in ROBUST_METRIC_COLUMNS if c in combined.columns]:
+            c for c in ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS if c in combined.columns]:
         agg_parts.append(_metric_stability_table(grouped[col], col))
 
     stability = pd.concat(agg_parts, axis=1).reset_index()
