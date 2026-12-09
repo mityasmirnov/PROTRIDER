@@ -51,6 +51,7 @@ Publication = "https://doi.org/10.1093/bioinformatics/btaf628"
 
 [project.scripts]
 protrider = "protrider.cli:cli"
+protrider-arm = "protrider.arms:main"
 
 [tool.setuptools_scm]
 
