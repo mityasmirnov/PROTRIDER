@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Cell ranks in the long results table** (owner request 2026-12-09): `PROTEIN_RANK_IN_SAMPLE` (the protein's rank among the person's proteins) and `PROTEIN_RANK_IN_PROTEIN` (the person's rank among the protein's persons), each raw and as `_FRAC` = rank / n (n = non-missing cells of that row / column). Order: p ascending, ties in p broken by |z| descending; exact ties share the best rank ('min'); missing cells are unranked. `protrider.pipeline.cell_ranks` gives the same ranks as wide tables.
+
 ### Changed
 
 - **Default precision float32** (`dtype: float32`; owner decision 2026-12-07 after a non-inferiority benchmark on 20 seeds, paper fit and full cohort: largest difference in causal / injected recall, ROC / PR-AUC and rare-variant enrichment 0.0008, median |dz| 0.0005, max 0.027, call Jaccard 0.999). `dtype: float64` restores the former behaviour; `likelihood: nb` always runs in float64. `device: auto` (cuda > mps > cpu) and the MPS path (float32, `PYTORCH_ENABLE_MPS_FALLBACK`) are in since 2a2508e; MPS not yet verified on a Mac. `scripts/benchmark_device.py` compares settings.

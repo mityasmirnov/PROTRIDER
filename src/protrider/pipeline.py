@@ -115,6 +115,19 @@ def load_model(
         return None, None, None
 
 
+
+def cell_ranks(pvals: pd.DataFrame, z: pd.DataFrame, axis: int):
+    """Rank of each cell by p (ascending), ties in p broken by |z| (descending); exact ties share the best rank (competition ranking, 'min').
+    axis=1: within the sample (row), the protein's rank among that person's proteins; axis=0: within the protein (column), the person's rank
+    among that protein's persons. Missing cells get no rank. Returns (rank, rank / n) with n = non-missing cells of that row / column."""
+    p = pd.DataFrame(np.asarray(pvals, dtype=float), index=z.index, columns=z.columns)
+    a = np.abs(pd.DataFrame(np.asarray(z, dtype=float), index=z.index, columns=z.columns)).where(p.notna())
+    key = p.rank(axis=axis, method="dense") - a / (np.nanmax(a.to_numpy()) + 1.0 if np.isfinite(a.to_numpy()).any() else 1.0)  # dense p rank, |z| inside a tie
+    r = key.rank(axis=axis, method="min")
+    n = r.notna().sum(axis=axis)
+    return r, r.div(n, axis=1 - axis)
+
+
 @dataclass
 class Result:
     """Stores results from a standard run of PROTRIDER."""
@@ -172,6 +185,9 @@ class Result:
 
         if self.df_presence is not None:
             dfs_to_melt['pred_presence_probability'] = self.df_presence
+        for axis, name in ((1, 'PROTEIN_RANK_IN_SAMPLE'), (0, 'PROTEIN_RANK_IN_PROTEIN')):  # owner 2026-12-09: rank within the person and within the protein, raw and / n
+            r, frac = cell_ranks(self.df_pvals, self.df_Z, axis)
+            dfs_to_melt[name], dfs_to_melt[name + '_FRAC'] = r, frac
 
         combined = pd.concat(dfs_to_melt, axis=1)
         df_res = combined.stack(future_stack=True).reset_index()
