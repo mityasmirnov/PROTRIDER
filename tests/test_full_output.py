@@ -30,3 +30,19 @@ def test_full_table(tmp_path):
     assert (~d[d.proteinID == "g0"].DETECTED).sum() == 20 and d.Q.iloc[0] == 3
     assert set(json.loads((tmp_path / "full.parquet.columns.json").read_text())) >= {"PROTEIN_RESIDUAL", "DETECTION_TIERS"}
     assert len(res.to_long_df(include_all=True).columns) < len(d.columns)  # the standard long table is unchanged
+
+
+def test_full_table_with_ci(tmp_path):
+    res = _fit(tmp_path)
+    base = res.to_full_df()
+    keys = base[["sampleID", "proteinID"]].copy()
+    ci = keys.assign(PROTEIN_ZSCORE_median=1.0, PROTEIN_ZSCORE_q025=0.5, PROTEIN_ZSCORE_q975=1.5,
+                     PROTEIN_outlier_call_rate=np.where(np.arange(len(keys)) % 2 == 0, 0.9, 0.3), BS_N_OBSERVED=30, BS_N_RUNS_COMPLETED=40)
+    ci.loc[0, "PROTEIN_outlier_call_rate"] = np.nan
+    d = res.to_full_df(ci=ci)
+    assert len(d) == len(base) and {"PROTEIN_ZSCORE_q025", "PROTEIN_ZSCORE_q975", "PROTEIN_outlier_call_rate", "STABLE_CALL"} <= set(d.columns)
+    r = d.set_index(["sampleID", "proteinID"]).loc[list(map(tuple, keys.values[:3]))]
+    assert pd.isna(r.STABLE_CALL.iloc[0])  # no call rate -> no class
+    assert r.STABLE_CALL.iloc[1] == False  # noqa: E712  (rate 0.3)
+    assert r.STABLE_CALL.iloc[2] == True  # noqa: E712
+    assert "STABLE_CALL" not in base.columns

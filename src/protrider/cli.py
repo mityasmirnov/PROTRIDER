@@ -484,6 +484,7 @@ def run(config_path: str, confidence_intervals: bool = None, robust: bool = None
     if gs_results is not None:
         gs_results.to_csv(config.out_dir)
 
+    bs_summary = None
     if config.cohort_stability:
         from protrider.stability import run_cohort_stability
 
@@ -509,6 +510,11 @@ def run(config_path: str, confidence_intervals: bool = None, robust: bool = None
                 logger.info("Rewrote %s with confidence intervals, shape %s", out_p, merged.shape)
         elif config.confidence_intervals:
             logger.warning("confidence_intervals requested but cohort stability was skipped; no intervals written")
+
+    if config.full_output:
+        out_f = Path(config.out_dir) / "protrider_full.parquet"
+        full = result.save_full(str(out_f), ci=bs_summary if config.confidence_intervals else None)
+        logger.info("Wrote the full cell table %s, shape %s", out_f, full.shape)
 
 if __name__ == '__main__':
     cli(obj={})
