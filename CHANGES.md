@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Full cell table** `Result.to_full_df()` / `Result.save_full(path)` (owner request 2026-12-09): every (sample, protein) cell of the fit, measured or not, with the standard long columns plus residual, one-sided p, the per-protein null (mean, SD, df) so z can be recomputed, detection (measured here, x of n, detection tiers d30 / d50 / d70), call flags at the genome-wide (|z| >= 2, padj < 0.1) and nominal (|z| >= 1.96) level, and provenance (q, likelihood, dtype, seed); Parquet or TSV plus `<path>.columns.json`. `Result` now keeps `fit_params`, `q` and `run_info`. `to_long_df` is unchanged.
+
 - **Cell ranks in the long results table** (owner request 2026-12-09): `PROTEIN_RANK_IN_SAMPLE` (the protein's rank among the person's proteins) and `PROTEIN_RANK_IN_PROTEIN` (the person's rank among the protein's persons), each raw and as `_FRAC` = rank / n (n = non-missing cells of that row / column). Order: p ascending, ties in p broken by |z| descending; exact ties share the best rank ('min'); missing cells are unranked. `protrider.pipeline.cell_ranks` gives the same ranks as wide tables.
 
 ### Changed

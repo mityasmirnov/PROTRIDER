@@ -1,0 +1,32 @@
+import json
+import numpy as np, pandas as pd
+from protrider import ProtriderConfig, run
+
+
+def _fit(tmp_path, n=40, g=60):
+    rng = np.random.default_rng(2)
+    x = 20 + rng.normal(size=(n, 2)) @ rng.normal(size=(2, g)) + rng.normal(scale=0.3, size=(n, g))
+    X = pd.DataFrame(2.0 ** x.T, index=[f"g{i}" for i in range(g)], columns=[f"s{i}" for i in range(n)])
+    X.iloc[0, :20] = np.nan  # protein g0 measured in 20 of 40 samples (50 %)
+    X.index.name = "geneID"; X.to_csv(tmp_path / "in.tsv", sep="\t")
+    cfg = ProtriderConfig(out_dir=str(tmp_path), input_intensities=str(tmp_path / "in.tsv"), index_col="geneID", sample_annotation=None, cov_used=None,
+                          find_q_method="3", n_epochs=3, seed=1, device="cpu", n_jobs=1, verbose=False, max_allowed_NAs_per_protein=0.6,
+                          export_latent_space=False, export_patient_similarity=False, export_cooutlier_patient_similarity=False)
+    return run(cfg)[0]
+
+
+def test_full_table(tmp_path):
+    res = _fit(tmp_path)
+    d = res.save_full(str(tmp_path / "full.parquet"))
+    assert len(d) == res.df_Z.size  # every cell, measured or not
+    for c in ("PROTEIN_RESIDUAL", "NULL_MEAN", "NULL_SIGMA", "DETECTED", "N_DETECTED", "DETECTION_TIERS", "CALL_GENOME_WIDE", "CALL_NOMINAL", "Q",
+              "PROTEIN_RANK_IN_SAMPLE", "PROTEIN_EXPECTED_LOG2INT", "PROTEIN_NORM_LOG2INT"):
+        assert c in d.columns, c
+    m = d.dropna(subset=["PROTEIN_ZSCORE"])  # z is reproducible from residual and the stored null
+    assert np.allclose((m.PROTEIN_RESIDUAL - m.NULL_MEAN) / m.NULL_SIGMA, m.PROTEIN_ZSCORE, atol=1e-4)
+    g0 = d[d.proteinID == "g0"].iloc[0]
+    assert g0.N_DETECTED == 20 and g0.N_SAMPLES == 40 and g0.DETECTION_TIERS == "d30,d50"
+    assert d[d.proteinID == "g1"].iloc[0].DETECTION_TIERS == "d30,d50,d70"
+    assert (~d[d.proteinID == "g0"].DETECTED).sum() == 20 and d.Q.iloc[0] == 3
+    assert set(json.loads((tmp_path / "full.parquet.columns.json").read_text())) >= {"PROTEIN_RESIDUAL", "DETECTION_TIERS"}
+    assert len(res.to_long_df(include_all=True).columns) < len(d.columns)  # the standard long table is unchanged
