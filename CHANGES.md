@@ -8,7 +8,7 @@
 
 ### Changed
 
-- **Default precision float32** (`dtype: float32`; owner decision 2026-12-07 after a non-inferiority benchmark on 20 seeds, paper fit and full cohort: largest difference in causal / injected recall, ROC / PR-AUC and rare-variant enrichment 0.0008, median |dz| 0.0005, max 0.027, call Jaccard 0.999). `dtype: float64` restores the former behaviour; `likelihood: nb` always runs in float64. `device: auto` (cuda > mps > cpu) and the MPS path (float32, `PYTORCH_ENABLE_MPS_FALLBACK`) are in since 2a2508e; MPS not yet verified on a Mac. `scripts/benchmark_device.py` compares settings.
+- **Default precision float32** (`dtype: float32`; owner decision 2026-12-07 after a non-inferiority benchmark on 20 seeds, paper fit and full cohort: largest difference in causal / injected recall, ROC / PR-AUC and rare-variant enrichment 0.0008, median |dz| 0.0005, max 0.027, call Jaccard 0.9993 (paper fit) / 0.9994 (full cohort)). `dtype: float64` restores the former behaviour; `likelihood: nb` always runs in float64. `device: auto` (cuda > mps > cpu) and the MPS path (float32, `PYTORCH_ENABLE_MPS_FALLBACK`) are in since 2a2508e; MPS not yet verified on a Mac. `scripts/benchmark_device.py` compares settings.
 
 ### Added
 
