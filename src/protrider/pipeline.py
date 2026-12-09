@@ -120,8 +120,10 @@ def cell_ranks(pvals: pd.DataFrame, z: pd.DataFrame, axis: int):
     """Rank of each cell by p (ascending), ties in p broken by |z| (descending); exact ties share the best rank (competition ranking, 'min').
     axis=1: within the sample (row), the protein's rank among that person's proteins; axis=0: within the protein (column), the person's rank
     among that protein's persons. Missing cells get no rank. Returns (rank, rank / n) with n = non-missing cells of that row / column."""
-    p = pd.DataFrame(np.asarray(pvals, dtype=float), index=z.index, columns=z.columns)
-    a = np.abs(pd.DataFrame(np.asarray(z, dtype=float), index=z.index, columns=z.columns)).where(p.notna())
+    ref = z if isinstance(z, pd.DataFrame) else pvals if isinstance(pvals, pd.DataFrame) else None  # labels from whichever input has them; plain arrays get 0..n-1
+    idx, cols = (ref.index, ref.columns) if ref is not None else (None, None)
+    p = pd.DataFrame(np.asarray(pvals, dtype=float), index=idx, columns=cols)
+    a = np.abs(pd.DataFrame(np.asarray(z, dtype=float), index=p.index, columns=p.columns)).where(p.notna())
     key = p.rank(axis=axis, method="dense") - a / (np.nanmax(a.to_numpy()) + 1.0 if np.isfinite(a.to_numpy()).any() else 1.0)  # dense p rank, |z| inside a tie
     r = key.rank(axis=axis, method="min")
     n = r.notna().sum(axis=axis)

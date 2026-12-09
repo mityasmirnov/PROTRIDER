@@ -23,3 +23,11 @@ def test_long_table_carries_ranks(tmp_path):
     for c in ("PROTEIN_RANK_IN_SAMPLE", "PROTEIN_RANK_IN_SAMPLE_FRAC", "PROTEIN_RANK_IN_PROTEIN", "PROTEIN_RANK_IN_PROTEIN_FRAC"): assert c in d.columns
     assert d.groupby("sampleID").PROTEIN_RANK_IN_SAMPLE.min().eq(1).all() and d.PROTEIN_RANK_IN_PROTEIN_FRAC.max() <= 1
     top = d.loc[d.groupby("sampleID").PROTEIN_PVALUE.idxmin()]; assert (top.PROTEIN_RANK_IN_SAMPLE == 1).all()
+
+
+def test_plain_arrays_give_the_same_ranks():
+    p = np.array([[0.0, 0.0, 0.5], [0.2, 0.01, 0.5]]); z = np.array([[-9.0, 6.0, 0.6], [1.2, -2.5, -0.6]])
+    r, f = cell_ranks(p, z, axis=1)
+    rd, _ = cell_ranks(pd.DataFrame(p), pd.DataFrame(z), axis=1)
+    assert r.to_numpy().tolist() == rd.to_numpy().tolist() == [[1, 2, 3], [2, 1, 3]]
+    r2, _ = cell_ranks(pd.DataFrame(p, index=["a", "b"]), z, axis=0); assert list(r2.index) == ["a", "b"]
