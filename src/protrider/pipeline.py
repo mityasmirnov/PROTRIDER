@@ -156,6 +156,9 @@ class Result:
     df_norm_int: Optional[pd.DataFrame] = None  # df_norm on the intensity scale (base_fn)
     df_pvals_robust: Optional[pd.DataFrame] = None  # robust_fit: p-values from the robust distribution fit
     df_pvals_adj_robust: Optional[pd.DataFrame] = None
+    fit_params: Optional["FitParameters"] = None  # per-protein null (mean, sigma, df) used for z / p
+    q: Optional[int] = None  # encoding dimension of the fit
+    run_info: Optional[dict] = None  # likelihood, dtype, seed, n_samples, version: provenance for the full table
 
     def to_long_df(self, include_all: bool = False) -> pd.DataFrame:
         """
@@ -203,6 +206,62 @@ class Result:
             df_res = df_res.query('PROTEIN_outlier==True')
 
         return df_res
+
+    FULL_COLUMNS = {
+        "PROTEIN_RESIDUAL": "log2 observed - expected (the quantity the null is fitted on)",
+        "PROTEIN_PVALUE_ONE_SIDED": "one-sided (left, loss) p-value",
+        "NULL_MEAN": "per-protein null mean of the residual", "NULL_SIGMA": "per-protein null SD of the residual",
+        "NULL_DF": "degrees of freedom (t null only)",
+        "DETECTED": "intensity measured (> 0) in this sample", "N_DETECTED": "samples of the fit in which the protein is measured",
+        "N_SAMPLES": "samples in the fit", "DETECTED_FRAC": "N_DETECTED / N_SAMPLES",
+        "DETECTION_TIERS": "detection thresholds the protein passes (d30 = measured in >= 30 % of samples, d50, d70)",
+        "CALL_GENOME_WIDE": "|z| >= 2 and padj < 0.1", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
+        "Q": "encoding dimension of the fit", "LIKELIHOOD": "gaussian or nb", "FIT_DTYPE": "float32 / float64", "FIT_SEED": "seed of the fit",
+    }
+
+    def to_full_df(self, tiers=(0.3, 0.5, 0.7), z_cut=2.0, padj_cut=0.1) -> pd.DataFrame:
+        """Every (sample, protein) cell of the fit, measured or not, with everything needed to reconstruct and judge a call:
+        to_long_df(include_all=True) plus residual, one-sided p, the per-protein null, detection counts and tiers, call flags at the
+        genome-wide and nominal level, and run provenance. Column meanings: Result.FULL_COLUMNS (and the to_long_df names)."""
+        d = self.to_long_df(include_all=True)
+        idx, cols = self.df_Z.index, self.df_Z.columns
+        wide = lambda x: x if isinstance(x, pd.DataFrame) else pd.DataFrame(np.asarray(x), index=idx, columns=cols)  # noqa: E731
+        extra = {"PROTEIN_RESIDUAL": wide(self.df_res)}
+        if self.df_pvals_one_sided is not None:
+            extra["PROTEIN_PVALUE_ONE_SIDED"] = wide(self.df_pvals_one_sided)
+        e = pd.concat(extra, axis=1).stack(future_stack=True).reset_index()
+        e.columns = ["sampleID", "proteinID"] + list(extra)
+        raw = wide(self.dataset.raw_data).reindex(index=idx, columns=cols)
+        det = raw.notna() & (raw > 0)
+        n_det = det.sum(axis=0); n = det.shape[0]
+        prot = pd.DataFrame({"proteinID": cols, "N_DETECTED": n_det.to_numpy(), "N_SAMPLES": n, "DETECTED_FRAC": (n_det / n).to_numpy()})
+        prot["DETECTION_TIERS"] = [",".join(f"d{int(round(100 * t))}" for t in tiers if fr >= t) for fr in prot.DETECTED_FRAC]
+        fp = self.fit_params
+        if fp is not None:
+            g = pd.Index(np.asarray(fp.genes).astype(str))
+            pos = g.get_indexer(pd.Index(cols).astype(str))
+            take = lambda v: np.where(pos >= 0, np.asarray(v, dtype=float)[np.clip(pos, 0, None)], np.nan) if v is not None else np.nan  # noqa: E731
+            prot["NULL_MEAN"], prot["NULL_SIGMA"], prot["NULL_DF"] = take(fp.means), take(fp.sigmas), take(fp.degrees_freedoms)
+        dl = det.stack(future_stack=True).rename("DETECTED").reset_index(); dl.columns = ["sampleID", "proteinID", "DETECTED"]
+        for t in (d, e, dl, prot):
+            for c in ("sampleID", "proteinID"):
+                if c in t: t[c] = t[c].astype(str)
+        out = d.merge(e, on=["sampleID", "proteinID"], how="left").merge(dl, on=["sampleID", "proteinID"], how="left").merge(prot, on="proteinID", how="left")
+        z, pa = out["PROTEIN_ZSCORE"].abs(), out["PROTEIN_PADJ"]
+        out["CALL_GENOME_WIDE"] = (z >= z_cut) & (pa < padj_cut)
+        out["CALL_NOMINAL"] = z >= 1.96
+        info = self.run_info or {}
+        out["Q"] = self.q
+        out["LIKELIHOOD"], out["FIT_DTYPE"], out["FIT_SEED"] = info.get("likelihood"), info.get("dtype"), info.get("seed")
+        return out
+
+    def save_full(self, path: str, **kw) -> pd.DataFrame:
+        """Write to_full_df() as Parquet (or TSV if the path ends in .tsv / .tsv.gz) plus <path>.columns.json (column meanings)."""
+        import json
+        df = self.to_full_df(**kw); p = str(path)
+        df.to_csv(p, sep="\t", index=False) if p.endswith((".tsv", ".tsv.gz")) else df.to_parquet(p, index=False)
+        Path(p + ".columns.json").write_text(json.dumps(self.FULL_COLUMNS, indent=1))
+        return df
 
     def save(self, out_dir: str, format: Literal["wide", "long"] = "wide", 
              include_all: bool = False):
@@ -729,6 +788,9 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
             min_samples_for_clustering=config.cooutlier_min_samples_for_clustering,
             random_state=config.seed if config.seed is not None else 42,
         )
+    result.fit_params = fit_params
+    result.q = int(np.asarray(q))
+    result.run_info = dict(likelihood=config.likelihood, dtype=getattr(config, "dtype", None), seed=config.seed, n_samples=int(result.df_Z.shape[0]))
     model_info = ModelInfo(q=np.array(q), learning_rate=np.array(config.lr),
                            n_epochs=np.array(config.n_epochs), test_loss=np.array(final_loss),
                            train_losses=np.array(train_losses))
