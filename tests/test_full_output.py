@@ -30,6 +30,11 @@ def test_full_table(tmp_path):
     assert (~d[d.proteinID == "g0"].DETECTED).sum() == 20 and d.Q.iloc[0] == 3
     assert set(json.loads((tmp_path / "full.parquet.columns.json").read_text())) >= {"PROTEIN_RESIDUAL", "DETECTION_TIERS"}
     assert len(res.to_long_df(include_all=True).columns) < len(d.columns)  # the standard long table is unchanged
+    m3 = d.dropna(subset=["PROTEIN_ZSCORE", "PROTEIN_LOG2FC_CENTRED"])
+    assert (np.sign(m3.PROTEIN_ZSCORE) == np.sign(m3.PROTEIN_LOG2FC_CENTRED)).mean() > 0.999  # centred FC agrees with z
+    assert (d.INTENSITY_LOG_BASE == "e").all()  # default log_func_name = log (natural), despite the LOG2 in the column names
+    m2 = d.dropna(subset=["PROTEIN_NORM_LOG2INT", "PROTEIN_NORM_INT"])
+    assert np.allclose(np.exp(m2.PROTEIN_NORM_LOG2INT), m2.PROTEIN_NORM_INT, rtol=1e-4)
 
 
 def test_full_table_with_ci(tmp_path):
@@ -57,7 +62,7 @@ def test_full_table_end_to_end_ci(tmp_path):
     res = run(cfg)[0]
     bs = run_cohort_stability(cfg, res.to_long_df(include_all=True))
     d = res.to_full_df(ci=bs)
-    for c in ("PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975", "PROTEIN_ZSCORE_q025", "PROTEIN_outlier_call_rate", "STABLE_CALL"):
+    for c in ("PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975", "PROTEIN_LOG2FC_CENTRED_q025", "PROTEIN_ZSCORE_q025", "PROTEIN_outlier_call_rate", "STABLE_CALL"):
         assert c in d.columns, c
     m = d.dropna(subset=["PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975"])
     assert len(m) and (m.PROTEIN_NORM_LOG2INT_q025 <= m.PROTEIN_NORM_LOG2INT_q975 + 1e-9).all()

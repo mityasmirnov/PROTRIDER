@@ -40,7 +40,7 @@ STABILITY_METRIC_COLUMNS = [
 ROBUST_METRIC_COLUMNS = ["PROTEIN_PVALUE_ROBUST", "PROTEIN_PADJ_ROBUST"]
 
 # Metrics that get confidence intervals in the main summary (never the intensities).
-NORM_METRIC_COLUMNS = ["PROTEIN_NORM_LOG2INT"]  # normalised value (Gaussian runs only): exact interval for the absolute back-transform
+NORM_METRIC_COLUMNS = ["PROTEIN_NORM_LOG2INT", "PROTEIN_LOG2FC_CENTRED", "PROTEIN_FC_PCT_CENTRED"]  # normalised value (Gaussian runs only): exact interval for the absolute back-transform
 CI_METRICS = ["PROTEIN_ZSCORE", "PROTEIN_PVALUE", "PROTEIN_PADJ", "PROTEIN_LOG2FC", "PROTEIN_FC"] + ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS
 
 _SAMPLE_ID_COLUMN_CANDIDATES = ("sample_ID", "sampleID", "sample_id")
