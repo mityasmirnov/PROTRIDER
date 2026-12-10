@@ -119,6 +119,10 @@ class ProtriderConfig:
     # log2FC and FC (and the outlier call rate) into protrider_summary.csv. Implies cohort_stability.
     confidence_intervals: bool = False
 
+    # Full cell table (Result.save_full): every cell with residual, null, detection, call flags and, when confidence_intervals is on,
+    # the subsampling CIs and the stable-call class; written to <out_dir>/protrider_full.parquet + .columns.json.
+    full_output: bool = False
+
     # Cohort stability analysis (subsampling; not classical bootstrap)
     cohort_stability: bool = False
     cohort_stability_n_runs: int = 100
@@ -419,6 +423,7 @@ def _normalize_config_dict(config_dict: dict) -> dict:
         "use_wandb",
         "robust_fit",
         "confidence_intervals",
+        "full_output",
         "cohort_stability",
         "cohort_stability_require_oht",
         "cohort_stability_save_iteration_files",

@@ -215,11 +215,15 @@ class Result:
         "DETECTED": "intensity measured (> 0) in this sample", "N_DETECTED": "samples of the fit in which the protein is measured",
         "N_SAMPLES": "samples in the fit", "DETECTED_FRAC": "N_DETECTED / N_SAMPLES",
         "DETECTION_TIERS": "detection thresholds the protein passes (d30 = measured in >= 30 % of samples, d50, d70)",
-        "CALL_GENOME_WIDE": "|z| >= 2 and padj < 0.1", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
+        "CALL_GENOME_WIDE": "padj < 0.1 (BY per sample; no |z| threshold, owner rule 2026-12-09)", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
         "Q": "encoding dimension of the fit", "LIKELIHOOD": "gaussian or nb", "FIT_DTYPE": "float32 / float64", "FIT_SEED": "seed of the fit",
+        "<METRIC>_median / _q025 / _q975": "subsampling interval of z, p, padj, log2FC, FC and the robust metrics (only with confidence intervals)",
+        "PROTEIN_outlier_call_rate": "share of subsamples in which the cell is called (padj <= threshold), among subsamples containing the sample",
+        "BS_N_OBSERVED, BS_N_RUNS_COMPLETED": "subsamples containing the sample / subsamples run",
+        "STABLE_CALL": "call_rate >= 0.8 (stable); empty without confidence intervals",
     }
 
-    def to_full_df(self, tiers=(0.3, 0.5, 0.7), z_cut=2.0, padj_cut=0.1) -> pd.DataFrame:
+    def to_full_df(self, tiers=(0.3, 0.5, 0.7), padj_cut=0.1, ci: Optional[pd.DataFrame] = None, stable_rate=0.8) -> pd.DataFrame:
         """Every (sample, protein) cell of the fit, measured or not, with everything needed to reconstruct and judge a call:
         to_long_df(include_all=True) plus residual, one-sided p, the per-protein null, detection counts and tiers, call flags at the
         genome-wide and nominal level, and run provenance. Column meanings: Result.FULL_COLUMNS (and the to_long_df names)."""
@@ -248,11 +252,16 @@ class Result:
                 if c in t: t[c] = t[c].astype(str)
         out = d.merge(e, on=["sampleID", "proteinID"], how="left").merge(dl, on=["sampleID", "proteinID"], how="left").merge(prot, on="proteinID", how="left")
         z, pa = out["PROTEIN_ZSCORE"].abs(), out["PROTEIN_PADJ"]
-        out["CALL_GENOME_WIDE"] = (z >= z_cut) & (pa < padj_cut)
+        out["CALL_GENOME_WIDE"] = pa < padj_cut  # owner rule 2026-12-09: no |z| cut (in our data every padj < 0.1 cell already has |z| >= 3.2)
         out["CALL_NOMINAL"] = z >= 1.96
         info = self.run_info or {}
         out["Q"] = self.q
         out["LIKELIHOOD"], out["FIT_DTYPE"], out["FIT_SEED"] = info.get("likelihood"), info.get("dtype"), info.get("seed")
+        if ci is not None:  # cohort-stability summary (run_cohort_stability): intervals, call rate, stable-call class
+            from .stability import merge_confidence_intervals
+            out = merge_confidence_intervals(out, ci)
+            if "PROTEIN_outlier_call_rate" in out:
+                out["STABLE_CALL"] = out["PROTEIN_outlier_call_rate"].ge(stable_rate).where(out["PROTEIN_outlier_call_rate"].notna())
         return out
 
     def save_full(self, path: str, **kw) -> pd.DataFrame:

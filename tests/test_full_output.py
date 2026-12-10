@@ -30,3 +30,34 @@ def test_full_table(tmp_path):
     assert (~d[d.proteinID == "g0"].DETECTED).sum() == 20 and d.Q.iloc[0] == 3
     assert set(json.loads((tmp_path / "full.parquet.columns.json").read_text())) >= {"PROTEIN_RESIDUAL", "DETECTION_TIERS"}
     assert len(res.to_long_df(include_all=True).columns) < len(d.columns)  # the standard long table is unchanged
+
+
+def test_full_table_with_ci(tmp_path):
+    res = _fit(tmp_path)
+    base = res.to_full_df()
+    keys = base[["sampleID", "proteinID"]].copy()
+    ci = keys.assign(PROTEIN_ZSCORE_median=1.0, PROTEIN_ZSCORE_q025=0.5, PROTEIN_ZSCORE_q975=1.5,
+                     PROTEIN_outlier_call_rate=np.where(np.arange(len(keys)) % 2 == 0, 0.9, 0.3), BS_N_OBSERVED=30, BS_N_RUNS_COMPLETED=40)
+    ci.loc[0, "PROTEIN_outlier_call_rate"] = np.nan
+    d = res.to_full_df(ci=ci)
+    assert len(d) == len(base) and {"PROTEIN_ZSCORE_q025", "PROTEIN_ZSCORE_q975", "PROTEIN_outlier_call_rate", "STABLE_CALL"} <= set(d.columns)
+    r = d.set_index(["sampleID", "proteinID"]).loc[list(map(tuple, keys.values[:3]))]
+    assert pd.isna(r.STABLE_CALL.iloc[0])  # no call rate -> no class
+    assert r.STABLE_CALL.iloc[1] == False  # noqa: E712  (rate 0.3)
+    assert r.STABLE_CALL.iloc[2] == True  # noqa: E712
+    assert "STABLE_CALL" not in base.columns
+
+
+def test_full_table_end_to_end_ci(tmp_path):
+    """Real subsampling run (tiny): the full table gets intervals incl. the normalised value, and the stable-call class."""
+    from tests.test_stability import _fast_stability_config, _make_stability_intensities
+    from protrider.stability import run_cohort_stability
+    p = tmp_path / "intensities.tsv"; _make_stability_intensities(p, n_samples=40)
+    cfg = _fast_stability_config(tmp_path, p, cohort_stability=True, cohort_stability_n_runs=3, cohort_stability_min_runs=1)
+    res = run(cfg)[0]
+    bs = run_cohort_stability(cfg, res.to_long_df(include_all=True))
+    d = res.to_full_df(ci=bs)
+    for c in ("PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975", "PROTEIN_ZSCORE_q025", "PROTEIN_outlier_call_rate", "STABLE_CALL"):
+        assert c in d.columns, c
+    m = d.dropna(subset=["PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975"])
+    assert len(m) and (m.PROTEIN_NORM_LOG2INT_q025 <= m.PROTEIN_NORM_LOG2INT_q975 + 1e-9).all()
