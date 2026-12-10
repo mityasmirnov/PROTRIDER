@@ -208,9 +208,10 @@ class Result:
         return df_res
 
     FULL_COLUMNS = {
-        "PROTEIN_RESIDUAL": "log2 observed - expected (the quantity the null is fitted on)",
+        "PROTEIN_RESIDUAL": "log observed - log expected, in the base of INTENSITY_LOG_BASE (the quantity the null is fitted on)",
+        "INTENSITY_LOG_BASE": "base of the log used for PROTEIN_LOG2INT, PROTEIN_EXPECTED_LOG2INT, PROTEIN_NORM_LOG2INT, residual and null (config log_func_name; default natural log, e). Despite the LOG2 in those names, they are in this base. PROTEIN_LOG2FC is always log2.",
         "PROTEIN_PVALUE_ONE_SIDED": "one-sided (left, loss) p-value",
-        "NULL_MEAN": "per-protein null mean of the residual", "NULL_SIGMA": "per-protein null SD of the residual",
+        "NULL_MEAN": "per-protein null mean of the residual (log units of INTENSITY_LOG_BASE)", "NULL_SIGMA": "per-protein null SD of the residual (log units of INTENSITY_LOG_BASE)",
         "NULL_DF": "degrees of freedom (t null only)",
         "DETECTED": "intensity measured (> 0) in this sample", "N_DETECTED": "samples of the fit in which the protein is measured",
         "N_SAMPLES": "samples in the fit", "DETECTED_FRAC": "N_DETECTED / N_SAMPLES",
@@ -257,6 +258,7 @@ class Result:
         info = self.run_info or {}
         out["Q"] = self.q
         out["LIKELIHOOD"], out["FIT_DTYPE"], out["FIT_SEED"] = info.get("likelihood"), info.get("dtype"), info.get("seed")
+        out["INTENSITY_LOG_BASE"] = {"log": "e", "log2": "2", "log10": "10"}.get(info.get("log_func_name"), info.get("log_func_name"))
         if ci is not None:  # cohort-stability summary (run_cohort_stability): intervals, call rate, stable-call class
             from .stability import merge_confidence_intervals
             out = merge_confidence_intervals(out, ci)
@@ -799,7 +801,7 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
         )
     result.fit_params = fit_params
     result.q = int(np.asarray(q))
-    result.run_info = dict(likelihood=config.likelihood, dtype=getattr(config, "dtype", None), seed=config.seed, n_samples=int(result.df_Z.shape[0]))
+    result.run_info = dict(likelihood=config.likelihood, dtype=getattr(config, "dtype", None), seed=config.seed, n_samples=int(result.df_Z.shape[0]), log_func_name=config.log_func_name)
     model_info = ModelInfo(q=np.array(q), learning_rate=np.array(config.lr),
                            n_epochs=np.array(config.n_epochs), test_loss=np.array(final_loss),
                            train_losses=np.array(train_losses))

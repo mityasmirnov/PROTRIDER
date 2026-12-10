@@ -30,6 +30,9 @@ def test_full_table(tmp_path):
     assert (~d[d.proteinID == "g0"].DETECTED).sum() == 20 and d.Q.iloc[0] == 3
     assert set(json.loads((tmp_path / "full.parquet.columns.json").read_text())) >= {"PROTEIN_RESIDUAL", "DETECTION_TIERS"}
     assert len(res.to_long_df(include_all=True).columns) < len(d.columns)  # the standard long table is unchanged
+    assert (d.INTENSITY_LOG_BASE == "e").all()  # default log_func_name = log (natural), despite the LOG2 in the column names
+    m2 = d.dropna(subset=["PROTEIN_NORM_LOG2INT", "PROTEIN_NORM_INT"])
+    assert np.allclose(np.exp(m2.PROTEIN_NORM_LOG2INT), m2.PROTEIN_NORM_INT, rtol=1e-4)
 
 
 def test_full_table_with_ci(tmp_path):
