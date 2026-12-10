@@ -123,6 +123,10 @@ class ProtriderConfig:
     # the subsampling CIs and the stable-call class; written to <out_dir>/protrider_full.parquet + .columns.json.
     full_output: bool = False
 
+    # Centre the encoder input by the protein means for the Gaussian likelihood too (always on for NB). Off by default: evaluation pending
+    # (paper-fit debug 2026-12-10: same causal detection, rank 21 -> 19, rank-matched truncating / synonymous OR 26 -> 30).
+    center_input: bool = False
+
     # Cohort stability analysis (subsampling; not classical bootstrap)
     cohort_stability: bool = False
     cohort_stability_n_runs: int = 100
@@ -424,6 +428,7 @@ def _normalize_config_dict(config_dict: dict) -> dict:
         "robust_fit",
         "confidence_intervals",
         "full_output",
+        "center_input",
         "cohort_stability",
         "cohort_stability_require_oht",
         "cohort_stability_save_iteration_files",

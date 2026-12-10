@@ -270,6 +270,7 @@ def train(dataset, model, criterion, n_epochs=100, learning_rate=1e-3, batch_siz
     best_model_wts = copy.deepcopy(model.state_dict())
     early_stopping_epoch = 0
     for epoch in tqdm(range(n_epochs)):
+        pre_step_wts = copy.deepcopy(model.state_dict())  # the epoch's loss is computed with these weights (before optimizer.step)
         running_loss, running_mse_loss, running_bce_loss = _train_iteration(data_loader, model, criterion, optimizer)
         scheduler.step(running_loss)
         logger.debug('[%d] loss: %.6f, mse loss: %.6f, bce loss: %.6f' % (epoch + 1, running_loss,
@@ -283,7 +284,7 @@ def train(dataset, model, criterion, n_epochs=100, learning_rate=1e-3, batch_siz
             })
         if min_train_loss - running_loss > min_delta:
             min_train_loss = running_loss
-            best_model_wts = copy.deepcopy(model.state_dict())
+            best_model_wts = pre_step_wts  # was model.state_dict() after the step: off by one update (restored weights did not produce the best loss)
             early_stopping_counter = 0
             early_stopping_epoch = epoch + 1
         else:
