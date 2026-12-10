@@ -160,6 +160,19 @@ class Result:
     q: Optional[int] = None  # encoding dimension of the fit
     run_info: Optional[dict] = None  # likelihood, dtype, seed, n_samples, version: provenance for the full table
 
+    def log2fc_centred(self):
+        """log2 fold change against the protein's null centre: (residual - NULL_MEAN) / ln(2) in the intensity log base. Same sign and order as z
+        within and across proteins; PROTEIN_LOG2FC (observed / expected) is not centred and can disagree in sign with z when the reconstruction
+        is biased for a protein (found by SPARK, 2026-12-10). None for the NB likelihood or without a stored null."""
+        fp = self.fit_params
+        if fp is None or self.df_res is None or (self.run_info or {}).get("likelihood") == "nb":
+            return None
+        base = {"log": np.e, "log2": 2.0, "log10": 10.0}.get((self.run_info or {}).get("log_func_name", "log"), np.e)
+        mu = pd.Series(np.asarray(fp.means, dtype=float), index=pd.Index(np.asarray(fp.genes).astype(str)))
+        res = self.df_res if isinstance(self.df_res, pd.DataFrame) else pd.DataFrame(np.asarray(self.df_res), index=self.df_Z.index, columns=self.df_Z.columns)
+        mu = mu.reindex(pd.Index(res.columns).astype(str)).to_numpy()
+        return (res - mu) * np.log(base) / np.log(2.0)
+
     def to_long_df(self, include_all: bool = False) -> pd.DataFrame:
         """
         Return the long-format PROTRIDER summary without writing it to disk.
@@ -190,6 +203,10 @@ class Result:
 
         if self.df_presence is not None:
             dfs_to_melt['pred_presence_probability'] = self.df_presence
+        c = self.log2fc_centred()
+        if c is not None:  # z-consistent effect size (same centring as z); PROTEIN_LOG2FC stays observed / expected
+            dfs_to_melt['PROTEIN_LOG2FC_CENTRED'] = c
+            dfs_to_melt['PROTEIN_FC_PCT_CENTRED'] = 100.0 * np.power(2.0, c)
         for axis, name in ((1, 'PROTEIN_RANK_IN_SAMPLE'), (0, 'PROTEIN_RANK_IN_PROTEIN')):  # owner 2026-12-09: rank within the person and within the protein, raw and / n
             r, frac = cell_ranks(self.df_pvals, self.df_Z, axis)
             dfs_to_melt[name], dfs_to_melt[name + '_FRAC'] = r, frac
@@ -209,6 +226,8 @@ class Result:
 
     FULL_COLUMNS = {
         "PROTEIN_RESIDUAL": "log observed - log expected, in the base of INTENSITY_LOG_BASE (the quantity the null is fitted on)",
+        "PROTEIN_LOG2FC_CENTRED": "log2 fold change against the protein's null centre (same sign / order as z); use this as the effect size",
+        "PROTEIN_FC_PCT_CENTRED": "100 x 2^PROTEIN_LOG2FC_CENTRED: % of the expected protein level",
         "INTENSITY_LOG_BASE": "base of the log used for PROTEIN_LOG2INT, PROTEIN_EXPECTED_LOG2INT, PROTEIN_NORM_LOG2INT, residual and null (config log_func_name; default natural log, e). Despite the LOG2 in those names, they are in this base. PROTEIN_LOG2FC is always log2.",
         "PROTEIN_PVALUE_ONE_SIDED": "one-sided (left, loss) p-value",
         "NULL_MEAN": "per-protein null mean of the residual (log units of INTENSITY_LOG_BASE)", "NULL_SIGMA": "per-protein null SD of the residual (log units of INTENSITY_LOG_BASE)",
