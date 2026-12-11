@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **`center_input` is on by default** for the Gaussian likelihood (NB always centred). Paired evaluation on 5 x 80 % subsamples of a 10-plex and a joint 10/11-plex cohort: causal genes found as often (+0.3 / -0.6 points, CIs include 0), 17-23 % fewer calls, calls shared by TMT mix-mates 22 % -> 7 % (joint cohort), rare-variant enrichment not lower. Fits change; set `center_input: false` to reproduce fits made before.
+
 ### Fixed
 
 - **Training restored the wrong weights.** `train()` copied the 'best' weights after `optimizer.step()`, while the epoch loss belongs to the weights before the step, so early stopping restored weights one update past the best loss. With the uncentred Gaussian input one Adam step shifts every protein's expectation: median |null mean| 0.51 log2 on the 10-plex paper cohort (0.003 after the fix), uncentred log2FC disagreeing in sign with z in ~45 % of cells. z, p and calls were unchanged in a paper-cohort check (z is centred on the null mean). New option `center_input` (default off) centres the Gaussian input as NB does.
