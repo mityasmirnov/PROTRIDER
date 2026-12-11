@@ -123,9 +123,10 @@ class ProtriderConfig:
     # the subsampling CIs and the stable-call class; written to <out_dir>/protrider_full.parquet + .columns.json.
     full_output: bool = False
 
-    # Centre the encoder input by the protein means for the Gaussian likelihood too (always on for NB). Off by default: evaluation pending
-    # (paper-fit debug 2026-12-10: same causal detection, rank 21 -> 19, rank-matched truncating / synonymous OR 26 -> 30).
-    center_input: bool = False
+    # Centre the encoder input by the protein means for the Gaussian likelihood too (always on for NB). On by default since 2026-12-11
+    # (paired evaluation, 5 x 80 % subsamples of a 10-plex and a joint 10/11-plex cohort: same causal detection, 17-23 % fewer calls,
+    # calls shared by TMT mix-mates 22 % -> 7 % in the joint cohort, rare-variant enrichment not lower). Set False to reproduce older fits.
+    center_input: bool = True
 
     # Cohort stability analysis (subsampling; not classical bootstrap)
     cohort_stability: bool = False
