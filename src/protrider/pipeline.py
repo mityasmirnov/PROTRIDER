@@ -663,7 +663,7 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
                            h_dim=config.h_dim,
                            device=config.device_torch, dtype=config.torch_dtype,
                            presence_absence=config.presence_absence if config.n_layers == 1 else False,
-                           center_input=config.likelihood == "nb"
+                           center_input=config.likelihood == "nb" or bool(getattr(config, "center_input", False))
                            )
     else:
         logger.info(f'Using loaded model with q={q}')

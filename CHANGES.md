@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Training restored the wrong weights.** `train()` copied the 'best' weights after `optimizer.step()`, while the epoch loss belongs to the weights before the step, so early stopping restored weights one update past the best loss. With the uncentred Gaussian input one Adam step shifts every protein's expectation: median |null mean| 0.51 log2 on the 10-plex paper cohort (0.003 after the fix), uncentred log2FC disagreeing in sign with z in ~45 % of cells. z, p and calls were unchanged in a paper-cohort check (z is centred on the null mean). New option `center_input` (default off) centres the Gaussian input as NB does.
+
 ### Added
 
 - **`INTENSITY_LOG_BASE`** in the full table (and `log_func_name` in `Result.run_info`): the `*_LOG2INT` columns, the residual and the null are in the base of `log_func_name` (default natural log, e) despite their names; `PROTEIN_LOG2FC` is always log2. Column names unchanged (downstream mappings).

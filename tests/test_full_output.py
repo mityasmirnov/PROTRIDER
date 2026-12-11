@@ -66,3 +66,10 @@ def test_full_table_end_to_end_ci(tmp_path):
         assert c in d.columns, c
     m = d.dropna(subset=["PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975"])
     assert len(m) and (m.PROTEIN_NORM_LOG2INT_q025 <= m.PROTEIN_NORM_LOG2INT_q975 + 1e-9).all()
+
+
+def test_trained_expectation_is_unbiased(tmp_path):
+    """Regression (2026-12-10): best weights were copied after optimizer.step, so early stopping restored weights one Adam step past the best
+    loss; with an uncentred input that step shifted every protein's expectation (median |null mean| 0.5 log2 on real data)."""
+    res = _fit(tmp_path)
+    assert np.nanmedian(np.abs(np.asarray(res.fit_params.means, float))) < 0.05
