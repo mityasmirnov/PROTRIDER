@@ -20,13 +20,9 @@ from protrider.model.model_helper import _binary_search_bounds
 class TestBinarySearchBounds:
     """Direct, deterministic test of the fixed arithmetic — no training."""
 
-    def test_r_capped_at_k_max_when_q_times_3_would_exceed_it(self):
-        L, M, R = _binary_search_bounds(q=5, factor=2, k_max=10)
-        assert (L, M, R) == (2, 5, 10)  # q*3=15 > k_max=10 -> capped
-
-    def test_r_unchanged_when_q_times_3_is_within_k_max(self):
-        L, M, R = _binary_search_bounds(q=2, factor=2, k_max=100)
-        assert (L, M, R) == (1, 2, 6)  # q*3=6 <= k_max -> untouched
+    def test_r_starts_at_k_max(self):
+        assert _binary_search_bounds(q=5, factor=2, k_max=10) == (2, 5, 10)
+        assert _binary_search_bounds(q=2, factor=2, k_max=100) == (1, 2, 100)  # upstream ab08de8: R = k_max, not q * 3
 
     def test_r_never_exceeds_k_max_across_a_range_of_q_and_k_max(self):
         for q in range(1, 20):
