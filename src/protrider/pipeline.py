@@ -606,7 +606,8 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
                                maxNA_filter=config.max_allowed_NAs_per_protein,
                                device=config.device_torch, dtype=config.torch_dtype,
                                input_format=config.input_format,
-                               likelihood=config.likelihood)
+                               likelihood=config.likelihood,
+                               normalize=config.normalize)
 
     # 2. Determine checkpoint path and try to load existing model
     model = None

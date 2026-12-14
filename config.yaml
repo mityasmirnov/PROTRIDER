@@ -16,6 +16,8 @@ max_allowed_NAs_per_protein: 0.3
 # transformation funtion to apply to the data before model fitting. options are log10, log2, and log
 # set this to null if the data is already log-transformed
 log_func_name: "log"
+# whether to apply DESeq2 size-factor normalization before log transformation.
+normalize: True
 
 # names of columns in the sample annotation file to be passed as covariates to the autoencoder.
 # leaving this empty results in no covariates passed to the model
@@ -53,7 +55,7 @@ lambda_presence_absence: 0.5
 pval_dist: 't' # Distribution choice for P-value computation. Options: gaussian, t
 pval_adj: 'by' # Multiple testing correction. Options: by, bh
 pval_sided: 'two-sided'
-common_degrees_freedom: False # whether to use common degrees of freedom; more stable for small datasets
+common_degrees_freedom: True # whether to use common degrees of freedom; more stable for small datasets
 pseudocount: 0.01 # for FC computation
 
 ## Reporting params

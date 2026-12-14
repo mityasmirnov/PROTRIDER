@@ -38,7 +38,7 @@ class ProtriderDataset(Dataset, PCADataset):
                  sa_file: Optional[str] = None,
                  cov_used: Optional[list] = None, log_func: Callable = np.log,
                  maxNA_filter: float = 0.3, device: torch.device = torch.device('cpu'), dtype: torch.dtype = torch.float64,
-                 input_format: str = "proteins_as_rows", likelihood: str = "gaussian"):
+                 input_format: str = "proteins_as_rows", likelihood: str = "gaussian", normalize: bool = True):
         """Initialize ProtriderDataset.
         
         Args:
@@ -54,6 +54,8 @@ class ProtriderDataset(Dataset, PCADataset):
                          - "proteins_as_rows": proteins are rows, samples are columns (default)
                          - "proteins_as_columns": samples are rows, proteins are columns
             likelihood: "gaussian" (log intensities, MSE) or "nb" (raw counts, negative-binomial likelihood; the input is log((k + 1) / s))
+            normalize: Whether to apply DESeq2 size-factor normalization before
+                      log transformation (default: True).
         """
         super().__init__()
         self.device = device
@@ -65,7 +67,7 @@ class ProtriderDataset(Dataset, PCADataset):
             self.data, self.raw_data, self.size_factors = preprocess_counts(unfiltered_data, maxNA_filter)
         else:
             self.data, self.raw_data, self.size_factors = preprocess_protein_intensities(
-                unfiltered_data, log_func, maxNA_filter
+                unfiltered_data, log_func, maxNA_filter, normalize=normalize
             )
 
         # Read and preprocess covariates
