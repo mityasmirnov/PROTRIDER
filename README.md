@@ -21,6 +21,7 @@ Have a look at our [paper](https://doi.org/10.1093/bioinformatics/btaf628) for i
   - [▶️ Run](#️-run)
 - [📄 License](#-license)
 - [📚 Citation](#-citation)
+- [📑 References](#-references)
 
 </details>
 
@@ -516,6 +517,19 @@ If you use PROTRIDER, please cite:
     url = {https://doi.org/10.1093/bioinformatics/btaf628},
 }
 ```
+
+A [CITATION.cff](CITATION.cff) file is provided; GitHub shows it under "Cite this repository".
+
+## 📑 References
+
+Methods and software this package uses:
+
+- PROTRIDER: Klaproth-Andrade D, et al. Protein abundance outlier detection from mass spectrometry-based proteomics data with a conditional autoencoder. *Bioinformatics* (2025). https://doi.org/10.1093/bioinformatics/btaf628
+- OUTRIDER (negative-binomial autoencoder, the model of `likelihood: nb`): Brechtmann F, et al. OUTRIDER: a statistical method for detecting aberrantly expressed genes in RNA sequencing data. *Am J Hum Genet* 103, 907–917 (2018). https://doi.org/10.1016/j.ajhg.2018.10.025
+- Optimal hard threshold (`find_q_method: OHT`, via the `optht` package): Gavish M, Donoho DL. The optimal hard threshold for singular values is 4/√3. *IEEE Trans Inf Theory* 60, 5040–5053 (2014). https://doi.org/10.1109/TIT.2014.2323359
+- Benjamini–Yekutieli FDR (`pval_adj: by`): Benjamini Y, Yekutieli D. The control of the false discovery rate in multiple testing under dependency. *Ann Stat* 29, 1165–1188 (2001). https://doi.org/10.1214/aos/1013699998
+- Adam optimiser: Kingma DP, Ba J. Adam: a method for stochastic optimization. ICLR (2015). https://arxiv.org/abs/1412.6980
+- PyTorch: Paszke A, et al. PyTorch: an imperative style, high-performance deep learning library. NeurIPS (2019). https://arxiv.org/abs/1912.01703
 
 ## Device and precision (Apple silicon patch, unverified on a Mac)
 `device: auto` picks cuda > mps > cpu (default stays `gpu` = cuda if available, else cpu); `device: mps` forces the Apple GPU. MPS has no float64, so it runs float32 (the default since 2026-12-07) and sets `PYTORCH_ENABLE_MPS_FALLBACK=1`; `likelihood: nb` is float64 only (not on mps). `dtype: float32` is the default on every device since 2026-12-07 (owner decision after the non-inferiority benchmark); `dtype: float64` restores the former default. `scripts/benchmark_device.py` reports fit time, max |dz| and call overlap against the float64 CPU fit; CPU float64 vs float32 on a 148-sample fit: 18.7 s vs 3.3 s, max |dz| 0.018, call Jaccard 0.998. The mps path itself has NOT been run (no Mac available when written); run the benchmark on cowrd_mac first.
