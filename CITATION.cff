@@ -1,0 +1,59 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the PROTRIDER paper (preferred citation). If you use the additions of this fork (Gaussian and negative-binomial fits with subsampling confidence intervals, full cell output, cell ranks, input centring), please also cite the software."
+title: "PROTRIDER (fork with clinical-proteomics additions)"
+type: software
+authors:
+  - family-names: Klaproth-Andrade
+    given-names: Daniela
+  - family-names: Scheller
+    given-names: Ines F.
+  - family-names: Tsitsiridis
+    given-names: Georgios
+  - family-names: Loipfinger
+    given-names: Stefan
+  - family-names: Mertes
+    given-names: Christian
+  - family-names: Smirnov
+    given-names: Dmitrii
+  - family-names: Prokisch
+    given-names: Holger
+  - family-names: Yépez
+    given-names: Vicente A.
+  - family-names: Gagneur
+    given-names: Julien
+repository-code: "https://github.com/mityasmirnov/PROTRIDER"
+license: MIT
+keywords:
+  - proteomics
+  - outlier detection
+  - autoencoder
+  - rare disease diagnostics
+preferred-citation:
+  type: article
+  title: "PROTRIDER: Protein abundance outlier detection from mass spectrometry-based proteomics data with a conditional autoencoder"
+  authors:
+    - family-names: Klaproth-Andrade
+      given-names: Daniela
+    - family-names: Scheller
+      given-names: Ines F.
+    - family-names: Tsitsiridis
+      given-names: Georgios
+    - family-names: Loipfinger
+      given-names: Stefan
+    - family-names: Mertes
+      given-names: Christian
+    - family-names: Smirnov
+      given-names: Dmitrii
+    - family-names: Prokisch
+      given-names: Holger
+    - family-names: Yépez
+      given-names: Vicente A.
+    - family-names: Gagneur
+      given-names: Julien
+  journal: Bioinformatics
+  year: 2025
+  month: 11
+  pages: btaf628
+  issn: "1367-4811"
+  doi: "10.1093/bioinformatics/btaf628"
+  url: "https://doi.org/10.1093/bioinformatics/btaf628"
