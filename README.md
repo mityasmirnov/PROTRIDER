@@ -12,6 +12,7 @@ Have a look at our [paper](https://doi.org/10.1093/bioinformatics/btaf628) for i
 <details open>
 <summary><b>Table of Contents</b></summary>
 
+- [🧩 Fork additions](#-fork-additions)
 - [🚀 Quickstart](#-quickstart)
 - [⚙️ Installation](#️-installation)
 - [📖 Usage](#-usage)
@@ -25,6 +26,22 @@ Have a look at our [paper](https://doi.org/10.1093/bioinformatics/btaf628) for i
 - [📑 References](#-references)
 
 </details>
+
+## 🧩 Fork additions
+
+This fork keeps upstream PROTRIDER as the main path and adds config options on top of it. Each option is attached to the step it touches.
+
+![Fork additions: opt-in options on top of upstream PROTRIDER](docs/figures/fork_additions.png)
+
+| option | what it does |
+|---|---|
+| `center_input` | subtracts the protein means before the encoder (also with PCA initialisation) |
+| `dtype`, `device` | float32 precision; Apple silicon (`mps`) and `auto` device selection |
+| `export_latent_space` | writes sample embeddings and protein loadings |
+| `robust_fit` | refits the per-protein null on trimmed cells (Gaussian or Student t) |
+| `confidence_intervals` | refits on 80 % subsamples: confidence intervals and call rate per cell |
+| `full_output` | one table with every cell, ranks and a centred fold change |
+| `likelihood: nb` | negative-binomial likelihood for count data |
 
 ## 🚀 Quickstart
 
