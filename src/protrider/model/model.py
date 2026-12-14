@@ -172,7 +172,9 @@ class ProtriderAutoencoder(nn.Module):
             return
 
         device = enc_layer.weight.device
-        Vt_q = torch.from_numpy(Vt_q).to(device)  # (q, n_prots)
+        dtype = enc_layer.weight.dtype  # move numpy arrays straight to the model dtype: MPS has no float64
+        Vt_q = torch.from_numpy(Vt_q).to(device=device, dtype=dtype)  # (q, n_prots)
+        prot_means_t = torch.from_numpy(np.asarray(prot_means)).to(device=device, dtype=dtype)
         n_proteins = Vt_q.shape[1]
         n_latent = Vt_q.shape[0]
 
@@ -183,10 +185,10 @@ class ProtriderAutoencoder(nn.Module):
         )
 
         if enc_layer.bias is not None:  # without a bias the encoder centres its input itself (prot_means given, see init_model(center_input=True))
-            enc_layer.bias.data.copy_(-(Vt_q @ torch.from_numpy(prot_means).to(device).T).flatten())
+            enc_layer.bias.data.copy_(-(Vt_q @ prot_means_t.T).flatten())
 
         ## DECODER weights: (n_prots, q + n_cov), bias: (n_prot)
-        dec_layer.bias.data.copy_(torch.from_numpy(prot_means).squeeze(0))
+        dec_layer.bias.data.copy_(prot_means_t.squeeze(0))
         cov_dec_init = dec_layer.weight.data[:, n_latent:]
         dec_layer.weight.data.copy_(
             torch.cat([Vt_q.T.to(device), cov_dec_init.to(device)], dim=1)
