@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Encoder weights in the latent export** (`latent_protein_weights_encoder.csv`, proteins x q) next to the sample embeddings and the decoder loadings; with OUTRIDER's names, H = latent_samples, D = latent_protein_loadings_decoder, E = latent_protein_weights_encoder.
+
 ### Changed
 
 - **`center_input` is on by default** for the Gaussian likelihood (NB always centred). Paired evaluation on 5 x 80 % subsamples of a 10-plex and a joint 10/11-plex cohort: causal genes found as often (+0.3 / -0.6 points, CIs include 0), 17-23 % fewer calls, calls shared by TMT mix-mates 22 % -> 7 % (joint cohort), rare-variant enrichment not lower. Fits change; set `center_input: false` to reproduce fits made before.

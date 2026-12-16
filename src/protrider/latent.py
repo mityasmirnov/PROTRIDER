@@ -22,11 +22,15 @@ def _latent_column_names(q: int) -> list[str]:
 
 @dataclass
 class LatentSpace:
-    """Sample latent embeddings and optional protein loading matrices."""
+    """Sample latent embeddings and optional protein loading matrices.
+
+    Names as in OUTRIDER: H = `samples` (samples x q, latent_samples.csv), D = `protein_loadings_decoder` (proteins x q,
+    latent_protein_loadings_decoder.csv), E = `protein_weights_encoder` (proteins x q, latent_protein_weights_encoder.csv)."""
 
     samples: pd.DataFrame
     protein_loadings_svd: Optional[pd.DataFrame] = None
     protein_loadings_decoder: Optional[pd.DataFrame] = None
+    protein_weights_encoder: Optional[pd.DataFrame] = None
 
     def save(self, out_dir: str) -> dict[str, Path]:
         """Write latent-space CSV files to out_dir and return paths written."""
@@ -51,6 +55,11 @@ class LatentSpace:
             written["latent_protein_loadings_decoder"] = dec_path
             logger.info("Saved decoder protein loadings to %s", dec_path)
 
+        if self.protein_weights_encoder is not None:
+            enc_path = out_path / "latent_protein_weights_encoder.csv"
+            self.protein_weights_encoder.to_csv(enc_path, header=True, index=True)
+            written["latent_protein_weights_encoder"] = enc_path
+            logger.info("Saved encoder protein weights to %s", enc_path)
         return written
 
 
@@ -89,7 +98,11 @@ def extract_latent_space(
         )
 
     df_protein_loadings_decoder = None
+    df_protein_weights_encoder = None
     if model.n_layers == 1 and not model.presence_absence:
+        n_proteins = dataset.data.shape[1]
+        w_encoder = model.encoder.model.weight.detach().cpu().numpy()  # q x (proteins + covariates)
+        df_protein_weights_encoder = pd.DataFrame(w_encoder[:, :n_proteins].T, index=dataset.data.columns, columns=latent_cols)
         w_decoder = model.decoder.model.weight.detach().cpu().numpy()
         w_decoder_latent = w_decoder[:, :q]
         df_protein_loadings_decoder = pd.DataFrame(
@@ -113,4 +126,5 @@ def extract_latent_space(
         samples=df_samples,
         protein_loadings_svd=df_protein_loadings_svd,
         protein_loadings_decoder=df_protein_loadings_decoder,
+        protein_weights_encoder=df_protein_weights_encoder,
     )
