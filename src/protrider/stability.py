@@ -102,8 +102,9 @@ def run_cohort_stability(
         base_seed,
     )
 
-    iteration_summaries: List[pd.DataFrame] = []
     iteration_failures: List[str] = []
+    agg_dir = Path(config.out_dir) / "_cohort_stability_agg"  # per-iteration tables on disk, split into protein blocks (memory stays flat)
+    shutil.rmtree(agg_dir, ignore_errors=True); agg_dir.mkdir(parents=True, exist_ok=True)
     start_time = time.monotonic()
     completed = 0
     tmp_root = Path(config.out_dir) / "_cohort_stability_tmp"
@@ -128,7 +129,8 @@ def run_cohort_stability(
                 iteration_seed=iteration_seed,
                 tmp_dir=tmp_dir,
             )
-            iteration_summaries.append(iter_summary)
+            _spill_iteration(iter_summary, agg_dir, iteration_index)
+            del iter_summary
             completed += 1
         except Exception as exc:
             logger.exception(
@@ -165,20 +167,53 @@ def run_cohort_stability(
     if not config.cohort_stability_save_iteration_files and tmp_root.exists():
         shutil.rmtree(tmp_root, ignore_errors=True)
 
-    n_completed = len(iteration_summaries)
-    summary = _summarize_stability(
-        iteration_summaries=iteration_summaries,
+    n_completed = completed
+    summary = _summarize_stability_blocks(
+        agg_dir=agg_dir,
         baseline_summary=baseline_summary,
         n_runs_requested=n_requested,
         n_runs_completed=n_completed,
     )
+    shutil.rmtree(agg_dir, ignore_errors=True)
     logger.info(
         "Finished cohort stability: %d/%d iterations, summary shape %s.",
-        len(iteration_summaries),
+        n_completed,
         n_requested,
         summary.shape,
     )
     return summary
+
+
+N_AGG_BLOCKS = 16
+
+
+def _protein_block(protein_ids: pd.Series) -> np.ndarray:
+    """Stable block number per protein (crc32 of the id): a cell always lands in the same block in every iteration."""
+    import zlib
+    return protein_ids.astype(str).map(lambda x: zlib.crc32(x.encode()) % N_AGG_BLOCKS).to_numpy()
+
+
+def _spill_iteration(long_df: pd.DataFrame, agg_dir: Path, iteration_index: int) -> None:
+    """Write one iteration's metrics to disk, one parquet per protein block."""
+    blocks = _protein_block(long_df["proteinID"])
+    for b in range(N_AGG_BLOCKS):
+        part = long_df[blocks == b]
+        if len(part):
+            part.to_parquet(agg_dir / f"b{b:02d}_it{iteration_index:04d}.parquet", index=False)
+
+
+def _summarize_stability_blocks(agg_dir: Path, baseline_summary: pd.DataFrame, n_runs_requested: int, n_runs_completed: int) -> pd.DataFrame:
+    """Same statistics as _summarize_stability, computed one protein block at a time (cells never cross blocks), then merged with the baseline."""
+    parts = []
+    for b in range(N_AGG_BLOCKS):
+        files = sorted(agg_dir.glob(f"b{b:02d}_it*.parquet"))
+        if not files:
+            continue
+        parts.append(_stability_table(pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)))
+    if not parts:
+        raise RuntimeError("no stability iterations on disk")
+    stability = pd.concat(parts, ignore_index=True)
+    return _finish_stability(stability, baseline_summary, n_runs_requested, n_runs_completed)
 
 
 def _read_sample_ids(config: ProtriderConfig) -> List[str]:
@@ -405,11 +440,13 @@ def _summarize_stability(
     n_runs_requested: int,
     n_runs_completed: int,
 ) -> pd.DataFrame:
-    """Aggregate per-iteration summaries; outer union over sample-protein keys."""
-    logger.info("Aggregating cohort stability summaries...")
-    baseline_keys = _build_baseline_table(baseline_summary)
+    """Aggregate per-iteration summaries; outer union over sample-protein keys (in-memory path, kept for small runs and tests)."""
+    stability = _stability_table(pd.concat(iteration_summaries, ignore_index=True))
+    return _finish_stability(stability, baseline_summary, n_runs_requested, n_runs_completed)
 
-    combined = pd.concat(iteration_summaries, ignore_index=True)
+
+def _stability_table(combined) -> pd.DataFrame:
+    logger.info("Aggregating cohort stability summaries...")
     combined["sampleID"] = combined["sampleID"].astype(str)
     combined["proteinID"] = combined["proteinID"].astype(str)
 
@@ -425,8 +462,11 @@ def _summarize_stability(
             c for c in ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS if c in combined.columns]:
         agg_parts.append(_metric_stability_table(grouped[col], col))
 
-    stability = pd.concat(agg_parts, axis=1).reset_index()
+    return pd.concat(agg_parts, axis=1).reset_index()
 
+
+def _finish_stability(stability: pd.DataFrame, baseline_summary: pd.DataFrame, n_runs_requested: int, n_runs_completed: int) -> pd.DataFrame:
+    baseline_keys = _build_baseline_table(baseline_summary)
     stability["BS_N_RUNS_REQUESTED"] = n_runs_requested
     stability["BS_N_RUNS_COMPLETED"] = n_runs_completed
     stability = _apply_bs_denominators(stability, n_runs_completed)
