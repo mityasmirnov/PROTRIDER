@@ -478,8 +478,9 @@ def run(config_path: str, confidence_intervals: bool = None, robust: bool = None
     model_info.save(config.out_dir)
     # Save config
     config.save(config.out_dir)
-    # Save fit parameters
-    fit_parameters.to_csv(config.out_dir)
+    # Save fit parameters (none for likelihood nb)
+    if fit_parameters is not None:
+        fit_parameters.to_csv(config.out_dir)
     # Save grid search results if available
     if gs_results is not None:
         gs_results.to_csv(config.out_dir)
