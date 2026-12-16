@@ -1,5 +1,5 @@
 """
-Tests for Update 11g complex-contamination remediation arms (docs/19 §5.4).
+Tests for the complex-contamination remediation arms.
 
 All synthetic/numpy-level — no training run, no GPU. These check the library
 functions behave correctly in isolation; they do not run the prevalence grid.

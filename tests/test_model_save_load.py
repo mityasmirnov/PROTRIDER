@@ -191,7 +191,7 @@ def test_default_checkpoint_behavior(temp_output_dir):
 
 
 def test_checkpoint_frozen_null_not_refit(temp_output_dir):
-    """refit_null=False must reuse checkpoint fit_params (docs/19 §5.4)."""
+    """refit_null=False must reuse checkpoint fit_params."""
     checkpoint_path = Path(temp_output_dir) / 'frozen_null.pt'
     out1 = Path(temp_output_dir) / 'run1'
     out2 = Path(temp_output_dir) / 'run2'

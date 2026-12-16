@@ -163,7 +163,7 @@ class Result:
     def log2fc_centred(self):
         """log2 fold change against the protein's null centre: (residual - NULL_MEAN) / ln(2) in the intensity log base. Same sign and order as z
         within and across proteins; PROTEIN_LOG2FC (observed / expected) is not centred and can disagree in sign with z when the reconstruction
-        is biased for a protein (found by SPARK, 2026-12-10). None for the NB likelihood or without a stored null."""
+        is biased for a protein (found 2026-12-10). None for the NB likelihood or without a stored null."""
         fp = self.fit_params
         if fp is None or self.df_res is None or (self.run_info or {}).get("likelihood") == "nb":
             return None
@@ -207,7 +207,7 @@ class Result:
         if c is not None:  # z-consistent effect size (same centring as z); PROTEIN_LOG2FC stays observed / expected
             dfs_to_melt['PROTEIN_LOG2FC_CENTRED'] = c
             dfs_to_melt['PROTEIN_FC_PCT_CENTRED'] = 100.0 * np.power(2.0, c)
-        for axis, name in ((1, 'PROTEIN_RANK_IN_SAMPLE'), (0, 'PROTEIN_RANK_IN_PROTEIN')):  # owner 2026-12-09: rank within the person and within the protein, raw and / n
+        for axis, name in ((1, 'PROTEIN_RANK_IN_SAMPLE'), (0, 'PROTEIN_RANK_IN_PROTEIN')):  # rank within the person and within the protein, raw and / n
             r, frac = cell_ranks(self.df_pvals, self.df_Z, axis)
             dfs_to_melt[name], dfs_to_melt[name + '_FRAC'] = r, frac
 
@@ -235,7 +235,7 @@ class Result:
         "DETECTED": "intensity measured (> 0) in this sample", "N_DETECTED": "samples of the fit in which the protein is measured",
         "N_SAMPLES": "samples in the fit", "DETECTED_FRAC": "N_DETECTED / N_SAMPLES",
         "DETECTION_TIERS": "detection thresholds the protein passes (d30 = measured in >= 30 % of samples, d50, d70)",
-        "CALL_GENOME_WIDE": "padj < 0.1 (BY per sample; no |z| threshold, owner rule 2026-12-09)", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
+        "CALL_GENOME_WIDE": "padj < 0.1 (BY per sample; no |z| threshold)", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
         "Q": "encoding dimension of the fit", "LIKELIHOOD": "gaussian or nb", "FIT_DTYPE": "float32 / float64", "FIT_SEED": "seed of the fit",
         "<METRIC>_median / _q025 / _q975": "subsampling interval of z, p, padj, log2FC, FC and the robust metrics (only with confidence intervals)",
         "PROTEIN_outlier_call_rate": "share of subsamples in which the cell is called (padj <= threshold), among subsamples containing the sample",
@@ -272,7 +272,7 @@ class Result:
                 if c in t: t[c] = t[c].astype(str)
         out = d.merge(e, on=["sampleID", "proteinID"], how="left").merge(dl, on=["sampleID", "proteinID"], how="left").merge(prot, on="proteinID", how="left")
         z, pa = out["PROTEIN_ZSCORE"].abs(), out["PROTEIN_PADJ"]
-        out["CALL_GENOME_WIDE"] = pa < padj_cut  # owner rule 2026-12-09: no |z| cut (in our data every padj < 0.1 cell already has |z| >= 3.2)
+        out["CALL_GENOME_WIDE"] = pa < padj_cut  # no |z| cut (in our data every padj < 0.1 cell already has |z| >= 3.2)
         out["CALL_NOMINAL"] = z >= 1.96
         info = self.run_info or {}
         out["Q"] = self.q

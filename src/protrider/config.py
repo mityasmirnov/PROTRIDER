@@ -95,7 +95,7 @@ class ProtriderConfig:
     verbose: bool = False
     # "gpu" = cuda when available else cpu (unchanged default); "auto" = cuda > mps > cpu; "mps" = Apple GPU (float32 only, unverified without a Mac)
     device: Literal["gpu", "cpu", "auto", "mps"] = "gpu"
-    # "float32" (default since 2026-12-07, owner decision after the non-inferiority benchmark: same calls, |dz| <= 0.03) or "float64" (the former default;
+    # "float32" (default since 2026-12-07, chosen after a non-inferiority benchmark: same calls, |dz| <= 0.03) or "float64" (the former default;
     # always used for likelihood="nb", whose dispersion fit needs it)
     dtype: Literal["float64", "float32"] = "float32"
     n_jobs: int = -1  # Number of parallel jobs, -1 means using all processors
@@ -108,7 +108,7 @@ class ProtriderConfig:
 
     # When False and the checkpoint stores fit_params, score with that frozen
     # residual null instead of calling fit_residuals() on the current cohort
-    # (docs/19 §5.4 inductive clinical scoring). Default True keeps legacy behaviour.
+    # (inductive scoring of new samples). Default True keeps legacy behaviour.
     refit_null: bool = True
 
     # Robust distribution fit: refit the same null distribution (gaussian / t residuals, or the NB dispersion
