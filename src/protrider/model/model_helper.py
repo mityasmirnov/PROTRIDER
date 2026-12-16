@@ -36,6 +36,19 @@ class GridSearchResult:
         df = pd.DataFrame(self.to_dict())
         df.to_csv(Path(out_dir) / 'grid_search_results.csv', index=False)
 
+def _oht_q(dataset) -> int:
+    """q from the optimal hard threshold; falls back to q = 1 (with a warning) when OHT finds no component, e.g. on data without
+    low-rank structure."""
+    dataset.perform_svd()
+    try:
+        q = int(dataset.find_enc_dim_optht())
+    except ValueError as e:
+        logger.warning("OHT found no component (%s); using q = 1", e); return 1
+    if q < 1:
+        logger.warning("OHT returned q = %d; using q = 1", q); return 1
+    return q
+
+
 def find_latent_dim(dataset: ProtriderDataset, method='OHT',
                     inj_freq=1e-3, inj_mean=3, inj_sd=1.6,
                     init_wPCA=True, n_layers=1, h_dim=None,
@@ -46,8 +59,10 @@ def find_latent_dim(dataset: ProtriderDataset, method='OHT',
                     presence_absence=False, lambda_bce=1., n_jobs=-1,
                     patience=50, min_delta=1e-4
                     ) -> tuple[int, GridSearchResult]:
-    dataset.perform_svd()
-    q = dataset.find_enc_dim_optht()
+    if str(method).strip().isdigit():  # fixed q: no SVD / OHT needed (OHT can fail on data without low-rank structure)
+        logger.info("Setting q is a fixed user-provided value")
+        return int(method), GridSearchResult(enc_dim=np.array([], dtype=np.int32), auprc=np.array([], dtype=np.float32))
+    q = _oht_q(dataset)
 
     enc2auprc =  dict()
     def train_and_eval_q(latent_dim):
@@ -93,9 +108,7 @@ def find_latent_dim(dataset: ProtriderDataset, method='OHT',
     if method == "OHT" or method == "oht":
         logger.info('OHT method for finding latent dim')
     elif method == "gs":
-        # init from PCA
-        dataset.perform_svd()
-        q = dataset.find_enc_dim_optht()
+        # init from PCA (q from OHT above)
 
         logger.info('Grid search method for finding latent dim')
         logger.info('Injecting outliers')
