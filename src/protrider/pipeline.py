@@ -42,6 +42,9 @@ def save_model(
         'q': q,
         'n_layers': model.n_layers,
         'presence_absence': model.presence_absence,
+        # centred encoder (center_input / NB): no encoder bias, and the TRAINING protein means are part of the model
+        'center_input': model.encoder.prot_means is not None,
+        'prot_means': None if model.encoder.prot_means is None else model.encoder.prot_means.detach().cpu(),
     }
     if fit_params is not None:
         payload['fit_params'] = fit_params.to_checkpoint()
@@ -82,6 +85,13 @@ def load_model(
         q = checkpoint['q']
         n_layers = checkpoint['n_layers']
         presence_absence = checkpoint.get('presence_absence', False)
+        centred = checkpoint.get('center_input', False)
+        prot_means = checkpoint.get('prot_means') if centred else None
+        if centred and prot_means is None:  # older centred checkpoint: means not stored, fall back to this dataset's means
+            logger.warning('Centred checkpoint without stored protein means: using the means of the current input')
+            prot_means = dataset.prot_means_torch
+        if prot_means is not None:
+            prot_means = prot_means.to(device=config.device_torch, dtype=config.torch_dtype)
         
         logger.info(f'Loading model from {checkpoint_path} (q={q}, n_layers={n_layers})')
         
@@ -94,7 +104,7 @@ def load_model(
             n_layers=n_layers, 
             h_dim=config.h_dim, 
             n_cov=n_cov,
-            prot_means=None,
+            prot_means=prot_means,
             presence_absence=presence_absence
         )
         model.to(device=config.device_torch, dtype=config.torch_dtype)
@@ -626,6 +636,9 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
         logger.info(f'Attempting to load model from {checkpoint_path}')
         model, q, frozen_fit_params = load_model(dataset, str(checkpoint_path), config)
         model_was_loaded = model is not None
+        if not model_was_loaded and config.checkpoint_path and not config.autoencoder_training:
+            # scoring through a given frozen model: refitting silently on the new input would answer a different question
+            raise RuntimeError(f'Could not load the checkpoint {checkpoint_path} for frozen scoring; refusing to refit on the new input')
     
     # 3. If model not loaded, find latent dim and initialize new model
     gs_result = None  # Initialize empty grid search result
