@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Stratified subsampling for confidence intervals** (`cohort_stability_strata: <sample-annotation column>`, e.g. the TMT mix or batch): each subsample drops the same share within every stratum (largest-remainder allocation, at least one sample kept per stratum). Random subsampling stays the default. In an outlier-injection study, random and mix-stratified 80 % subsamples gave the most informative intervals.
+
 ### Changed
 
 - **`center_input` is on by default** for the Gaussian likelihood (NB always centred). Paired evaluation on 5 x 80 % subsamples of a 10-plex and a joint 10/11-plex cohort: causal genes found as often (+0.3 / -0.6 points, CIs include 0), 17-23 % fewer calls, calls shared by TMT mix-mates 22 % -> 7 % (joint cohort), rare-variant enrichment not lower. Fits change; set `center_input: false` to reproduce fits made before.
