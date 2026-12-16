@@ -243,7 +243,7 @@ def _inject_outliers(dataset, inj_freq=1e-3, inj_mean=3, inj_sd=1.6, device=torc
         ds_injected = copy.deepcopy(dataset)
 
     # ds_injected.X = X_injected # why not just this?
-    ds_injected.X = torch.where(dataset.torch_mask, dataset.X, X_injected).to(device)
+    ds_injected.X = torch.where(dataset.torch_mask, dataset.X, X_injected).to(device=device, dtype=dataset.X.dtype)
     ds_injected.prot_means = np.nanmean(ds_injected.X.detach().cpu(), axis=0, keepdims=1)
 
     ## PCA should be computed on ds_injected.X - prot_means

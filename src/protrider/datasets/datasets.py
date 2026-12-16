@@ -134,7 +134,7 @@ class ProtriderSubset(Subset, PCADataset):
     def __init__(self, dataset, indices):
         super().__init__(dataset, indices)
         self.prot_means = np.nanmean(self.data, axis=0, keepdims=1)
-        self.prot_means_torch = torch.from_numpy(self.prot_means).squeeze(0).to(dataset.device)
+        self.prot_means_torch = torch.from_numpy(self.prot_means).squeeze(0).to(device=dataset.device, dtype=dataset.X.dtype)
 
     @property
     def X(self):
