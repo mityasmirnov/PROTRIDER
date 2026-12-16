@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **Cohort stability memory**: each subsample's table is written to disk in 16 protein blocks and the confidence intervals are computed block by block, so memory no longer grows with the number of subsamples. Results are identical (149-sample cohort, 10 subsamples: all 43 numeric columns equal; peak memory 5.6 -> 4.8 GB, and the saving grows with every additional subsample).
+
+### Changed
+
 - **`center_input` is on by default** for the Gaussian likelihood (NB always centred). Paired evaluation on 5 x 80 % subsamples of a 10-plex and a joint 10/11-plex cohort: causal genes found as often (+0.3 / -0.6 points, CIs include 0), 17-23 % fewer calls, calls shared by TMT mix-mates 22 % -> 7 % (joint cohort), rare-variant enrichment not lower. Fits change; set `center_input: false` to reproduce fits made before.
 
 ### Fixed
