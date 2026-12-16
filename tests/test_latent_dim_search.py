@@ -1,5 +1,5 @@
 """
-Regression tests for upstream fix ab08de8 (docs/19 §5.4): the binary-search
+Regression tests for upstream fix ab08de8: the binary-search
 latent-dimension method's right bound must never exceed the number of
 proteins (k_max). Before the fix, `k_max` was computed but unused, and
 `R = int(q * 3)` could request `train_and_eval_q(latent_dim)` with

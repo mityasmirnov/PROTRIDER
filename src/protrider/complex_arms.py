@@ -1,11 +1,11 @@
 """
-Update 11g — PROTRIDER complex-contamination remediation arms (docs/19 §5.4).
+PROTRIDER complex-contamination remediation arms.
 
 Five variants, each additive and opt-in. None of this is wired into the
 default pipeline/CLI (`protrider.pipeline.run`, the `protrider` CLI), so the
 baseline fit/score path behaves exactly as before — this module is the flag:
 nothing here runs unless a caller imports and calls it explicitly. Building
-this is not running the prevalence-grid experiments in docs/19 §5.4 (vary
+this is not running the prevalence-grid experiments in (vary
 prevalence 0.5-50%, cohort size separately); those still need separate
 confirmation before any real or synthetic-control run.
 
@@ -25,7 +25,7 @@ confirmation before any real or synthetic-control run.
    reference-only ("do not fit the null on all residuals").
 
 Plus latent_complex_alignment_audit: do a fitted model's latent factors line
-up with CORUM/MitoCarta membership (docs/19 §5.4 latent audit).
+up with CORUM/MitoCarta membership (latent audit).
 
 Pure numpy/pandas/scipy — no torch, no GPU — so all of this is unit-tested
 on synthetic data without a training run (tests/test_complex_arms.py).
@@ -70,7 +70,7 @@ def covariate_only_complex_score(
     lam: float = 1.0,
 ) -> pd.Series:
     """
-    Per-sample complex z-score explainable by covariates alone (docs/19 §5.4
+    Per-sample complex z-score explainable by covariates alone (
     "covariate-only complex score"): regress each member protein on
     covariates only (plex/batch/channel/sex/QC — no AE, no other proteins),
     then combine the per-member z-scores Stouffer-style into one complex
@@ -112,7 +112,7 @@ def apply_group_masking(
     sample_idx: Sequence[int] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    "Neural LOCO" group masking (docs/19 §5.4 "group-masked PROTRIDER"): hide
+    "Neural LOCO" group masking ("group-masked PROTRIDER"): hide
     a complex's intensities AND detection flags for the selected samples the
     same way ProtriderDataset already represents a real missing value
     (X <- protein mean, mask <- True), so the loss excludes those entries and
@@ -138,7 +138,7 @@ def perform_svd_group_masked(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     PCA-init hook mirroring PCADataset.perform_svd(), but with a complex's
-    columns zeroed first (docs/19 §5.4 "masked ... in PCA init"). Does not
+    columns zeroed first ("masked ... in PCA init"). Does not
     mutate the dataset; a caller wiring this into init_wPCA would pass the
     returned Vt instead of dataset.Vt for that one run.
     """
@@ -160,7 +160,7 @@ def leave_one_complex_out_score(
     """
     Reduced-rank (PCA) prediction of a complex's eigengene (mean member
     log-intensity) from the rest of the proteome + covariates — the complex
-    analogue of Scripts/ml_harness/cross_modal.py's Arm C (docs/19 §5.4 LOCO
+    a cross-modal analogue (LOCO
     row). This fits once on the given reference (a diagnostic/reference-level
     score, not a per-sample LOO ranking); callers wanting a LOO version
     should loop held-out samples the way cross_modal.loo_z_scores does.
@@ -203,7 +203,7 @@ def carrier_excluded_fit_residuals(
     **fit_kwargs,
 ) -> FitParameters:
     """
-    stats.fit_residuals() restricted to non-carrier rows (docs/19 §5.4
+    stats.fit_residuals() restricted to non-carrier rows (
     "genotype-/label-aware reference"). The carrier-exclusion list itself
     (solved-in-G, rare protein-altering/biallelic in G or assembly factors,
     + relatives) must come from a frozen EVAdb snapshot — this function does
@@ -221,7 +221,7 @@ def robust_reference_null(
     reference_sample_ids: Iterable[str] | None = None,
 ) -> FitParameters:
     """
-    Median/MAD null fit (docs/19 §5.4: "do not fit the null on all
+    Median/MAD null fit ("do not fit the null on all
     residuals"). If reference_sample_ids is given, the null is fit on that
     reference subset only, then can be applied to the full cohort via
     stats.get_pvals(..., dis='gaussian') using these mu/sigma — median/MAD is
@@ -252,11 +252,11 @@ def latent_complex_alignment_audit(
     complex_membership: Mapping[str, Sequence[str]],
 ) -> pd.DataFrame:
     """
-    Does any latent factor line up with a CORUM/MitoCarta complex (docs/19
+    Does any latent factor line up with a CORUM/MitoCarta complex (
     §5.4 latent audit)? For each (complex, component), report the ratio of
     mean |loading| on members vs non-members — appreciably >1 flags a disease
     axis to drop or penalise before scoring that complex. Diagnostic only,
-    not a fix by itself (docs/19 table).
+    not a fix by itself.
 
     protein_loadings: proteins x latent components, e.g.
     LatentSpace.protein_loadings_svd or .protein_loadings_decoder.
