@@ -42,6 +42,9 @@ def save_model(
         'q': q,
         'n_layers': model.n_layers,
         'presence_absence': model.presence_absence,
+        # centred encoder (center_input / NB): no encoder bias, and the TRAINING protein means are part of the model
+        'center_input': model.encoder.prot_means is not None,
+        'prot_means': None if model.encoder.prot_means is None else model.encoder.prot_means.detach().cpu(),
     }
     if fit_params is not None:
         payload['fit_params'] = fit_params.to_checkpoint()
@@ -82,6 +85,13 @@ def load_model(
         q = checkpoint['q']
         n_layers = checkpoint['n_layers']
         presence_absence = checkpoint.get('presence_absence', False)
+        centred = checkpoint.get('center_input', False)
+        prot_means = checkpoint.get('prot_means') if centred else None
+        if centred and prot_means is None:  # older centred checkpoint: means not stored, fall back to this dataset's means
+            logger.warning('Centred checkpoint without stored protein means: using the means of the current input')
+            prot_means = dataset.prot_means_torch
+        if prot_means is not None:
+            prot_means = prot_means.to(device=config.device_torch, dtype=config.torch_dtype)
         
         logger.info(f'Loading model from {checkpoint_path} (q={q}, n_layers={n_layers})')
         
@@ -94,7 +104,7 @@ def load_model(
             n_layers=n_layers, 
             h_dim=config.h_dim, 
             n_cov=n_cov,
-            prot_means=None,
+            prot_means=prot_means,
             presence_absence=presence_absence
         )
         model.to(device=config.device_torch, dtype=config.torch_dtype)
@@ -163,7 +173,7 @@ class Result:
     def log2fc_centred(self):
         """log2 fold change against the protein's null centre: (residual - NULL_MEAN) / ln(2) in the intensity log base. Same sign and order as z
         within and across proteins; PROTEIN_LOG2FC (observed / expected) is not centred and can disagree in sign with z when the reconstruction
-        is biased for a protein (found by SPARK, 2026-12-10). None for the NB likelihood or without a stored null."""
+        is biased for a protein (found 2026-12-10). None for the NB likelihood or without a stored null."""
         fp = self.fit_params
         if fp is None or self.df_res is None or (self.run_info or {}).get("likelihood") == "nb":
             return None
@@ -207,7 +217,7 @@ class Result:
         if c is not None:  # z-consistent effect size (same centring as z); PROTEIN_LOG2FC stays observed / expected
             dfs_to_melt['PROTEIN_LOG2FC_CENTRED'] = c
             dfs_to_melt['PROTEIN_FC_PCT_CENTRED'] = 100.0 * np.power(2.0, c)
-        for axis, name in ((1, 'PROTEIN_RANK_IN_SAMPLE'), (0, 'PROTEIN_RANK_IN_PROTEIN')):  # owner 2026-12-09: rank within the person and within the protein, raw and / n
+        for axis, name in ((1, 'PROTEIN_RANK_IN_SAMPLE'), (0, 'PROTEIN_RANK_IN_PROTEIN')):  # rank within the person and within the protein, raw and / n
             r, frac = cell_ranks(self.df_pvals, self.df_Z, axis)
             dfs_to_melt[name], dfs_to_melt[name + '_FRAC'] = r, frac
 
@@ -235,7 +245,7 @@ class Result:
         "DETECTED": "intensity measured (> 0) in this sample", "N_DETECTED": "samples of the fit in which the protein is measured",
         "N_SAMPLES": "samples in the fit", "DETECTED_FRAC": "N_DETECTED / N_SAMPLES",
         "DETECTION_TIERS": "detection thresholds the protein passes (d30 = measured in >= 30 % of samples, d50, d70)",
-        "CALL_GENOME_WIDE": "padj < 0.1 (BY per sample; no |z| threshold, owner rule 2026-12-09)", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
+        "CALL_GENOME_WIDE": "padj < 0.1 (BY per sample; no |z| threshold)", "CALL_NOMINAL": "|z| >= 1.96 (two-sided nominal p < 0.05 under a Gaussian null)",
         "Q": "encoding dimension of the fit", "LIKELIHOOD": "gaussian or nb", "FIT_DTYPE": "float32 / float64", "FIT_SEED": "seed of the fit",
         "<METRIC>_median / _q025 / _q975": "subsampling interval of z, p, padj, log2FC, FC and the robust metrics (only with confidence intervals)",
         "PROTEIN_outlier_call_rate": "share of subsamples in which the cell is called (padj <= threshold), among subsamples containing the sample",
@@ -272,7 +282,7 @@ class Result:
                 if c in t: t[c] = t[c].astype(str)
         out = d.merge(e, on=["sampleID", "proteinID"], how="left").merge(dl, on=["sampleID", "proteinID"], how="left").merge(prot, on="proteinID", how="left")
         z, pa = out["PROTEIN_ZSCORE"].abs(), out["PROTEIN_PADJ"]
-        out["CALL_GENOME_WIDE"] = pa < padj_cut  # owner rule 2026-12-09: no |z| cut (in our data every padj < 0.1 cell already has |z| >= 3.2)
+        out["CALL_GENOME_WIDE"] = pa < padj_cut  # no |z| cut (in our data every padj < 0.1 cell already has |z| >= 3.2)
         out["CALL_NOMINAL"] = z >= 1.96
         info = self.run_info or {}
         out["Q"] = self.q
@@ -626,6 +636,9 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
         logger.info(f'Attempting to load model from {checkpoint_path}')
         model, q, frozen_fit_params = load_model(dataset, str(checkpoint_path), config)
         model_was_loaded = model is not None
+        if not model_was_loaded and config.checkpoint_path and not config.autoencoder_training:
+            # scoring through a given frozen model: refitting silently on the new input would answer a different question
+            raise RuntimeError(f'Could not load the checkpoint {checkpoint_path} for frozen scoring; refusing to refit on the new input')
     
     # 3. If model not loaded, find latent dim and initialize new model
     gs_result = None  # Initialize empty grid search result
