@@ -220,12 +220,50 @@ def _generate_subsample_plan(
     """Deterministic retained-sample lists for each stability iteration."""
     plan: List[List[str]] = []
     ids = list(sample_ids)
+    strata = _strata_of(ids, config) if getattr(config, "cohort_stability_strata", None) else None
     for iteration_index in range(config.cohort_stability_n_runs):
         rng = np.random.default_rng(base_seed + iteration_index)
-        drop_idx = rng.choice(len(ids), size=n_drop, replace=False)
-        drop_set = {ids[i] for i in drop_idx}
+        if strata is None:
+            drop_idx = rng.choice(len(ids), size=n_drop, replace=False)
+            drop_set = {ids[i] for i in drop_idx}
+        else:
+            drop_set = _stratified_drop(ids, strata, n_drop, rng)
         plan.append([sid for sid in ids if sid not in drop_set])
     return plan
+
+
+def _strata_of(ids: List[str], config: ProtriderConfig) -> List[str]:
+    """Stratum label per sample from the sample annotation column `cohort_stability_strata`."""
+    from protrider.datasets.covariates import read_annotation_file, _align_annotation_to_samples
+    if not config.sample_annotation:
+        raise ValueError("cohort_stability_strata needs a sample_annotation file")
+    anno = _align_annotation_to_samples(read_annotation_file(config.sample_annotation), ids)
+    col = config.cohort_stability_strata
+    if col not in anno.columns:
+        raise ValueError(f"cohort_stability_strata column '{col}' not in the sample annotation")
+    return anno[col].astype(str).tolist()
+
+
+def _stratified_drop(ids: List[str], strata: List[str], n_drop: int, rng) -> set:
+    """Drop n_drop samples, spread over strata in proportion to their size (largest remainder); every stratum keeps at least one sample."""
+    groups: dict = {}
+    for sid, s in zip(ids, strata):
+        groups.setdefault(s, []).append(sid)
+    keys = sorted(groups)
+    n = len(ids)
+    quota = {k: n_drop * len(groups[k]) / n for k in keys}
+    alloc = {k: min(int(np.floor(quota[k])), len(groups[k]) - 1) for k in keys}
+    left = n_drop - sum(alloc.values())
+    for k in sorted(keys, key=lambda k: (-(quota[k] - np.floor(quota[k])), k)):
+        if left <= 0:
+            break
+        if alloc[k] < len(groups[k]) - 1:
+            alloc[k] += 1; left -= 1
+    drop = set()
+    for k in keys:
+        if alloc[k]:
+            drop.update(rng.choice(groups[k], size=alloc[k], replace=False).tolist())
+    return drop
 
 
 def _subset_input_files(
