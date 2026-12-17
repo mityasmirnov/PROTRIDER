@@ -98,7 +98,7 @@ class ProtriderConfig:
     # "float32" (default since 2026-12-07, chosen after a non-inferiority benchmark: same calls, |dz| <= 0.03) or "float64" (the former default;
     # always used for likelihood="nb", whose dispersion fit needs it)
     dtype: Literal["float64", "float32"] = "float32"
-    n_jobs: int = -1  # parallel jobs for the per-protein fits; -1 = all cores, capped at PROTRIDER_MAX_JOBS (default 8) to keep shared machines usable
+    n_jobs: int = -1  # Number of parallel jobs, -1 means using all processors
     
     # Model checkpoint path for saving/loading trained models
     # If None: train from scratch and save to out_dir/model.pt
@@ -157,9 +157,6 @@ class ProtriderConfig:
     cooutlier_min_samples_for_clustering: int = 4
     
     def __post_init__(self):
-        if int(self.n_jobs) == -1:  # 'all cores' on a 96-core server spawns ~100 worker processes; cap it (explicit values are kept)
-            import os as _os
-            self.n_jobs = max(1, min(int(_os.environ.get("PROTRIDER_MAX_JOBS", 8)), _os.cpu_count() or 1))
         """Validate configuration after initialization and set computed fields."""
         self.find_q_method = _coerce_find_q_method(self.find_q_method)
 
