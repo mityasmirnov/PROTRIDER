@@ -144,6 +144,11 @@ class ProtriderConfig:
     # within every stratum (largest-remainder allocation, at least one sample kept per stratum), so every batch stays represented.
     # None = simple random subsampling (default).
     cohort_stability_strata: Optional[str] = None
+    # Gene-embedding options (evaluation, off by default): a parquet with gene_key (Ensembl gene number) and e0..eN columns.
+    gene_embedding_path: Optional[str] = None
+    embedding_k: int = 10
+    impute_neighbours: bool = False          # encoder input of missing cells from measured embedding neighbours
+    decoder_graph_lambda: float = 0.0        # decoder graph penalty on the embedding kNN graph
 
     # Optional exports (disabled in cohort stability iterations for speed)
     export_latent_space: bool = True
@@ -440,6 +445,7 @@ def _normalize_config_dict(config_dict: dict) -> dict:
         "cohort_stability_require_oht",
         "cohort_stability_save_iteration_files",
         "export_latent_space",
+        "impute_neighbours",
         "export_patient_similarity",
         "export_cooutlier_patient_similarity",
     )

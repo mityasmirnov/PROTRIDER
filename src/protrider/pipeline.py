@@ -618,6 +618,10 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
                                input_format=config.input_format,
                                likelihood=config.likelihood,
                                normalize=config.normalize)
+    if getattr(config, "gene_embedding_path", None) and getattr(config, "impute_neighbours", False):
+        from .embedding_arms import knn_graph, impute_neighbours
+        _nbr_imp, _w_imp = knn_graph(list(dataset.data.columns), config.gene_embedding_path, int(config.embedding_k))
+        impute_neighbours(dataset, _nbr_imp, _w_imp)
 
     # 2. Determine checkpoint path and try to load existing model
     model = None
@@ -690,6 +694,10 @@ def run(config: ProtriderConfig) -> Tuple[Result, ModelInfo, FitParameters, Grid
     else:
         criterion = MSEBCELoss(
             presence_absence=config.presence_absence, lambda_bce=config.lambda_presence_absence)
+    if getattr(config, "gene_embedding_path", None) and float(getattr(config, "decoder_graph_lambda", 0) or 0) > 0 and config.n_layers == 1:
+        from .embedding_arms import knn_graph, GraphRegLoss
+        _nbr, _w = knn_graph(list(dataset.data.columns), config.gene_embedding_path, int(config.embedding_k))
+        criterion = GraphRegLoss(criterion, model, _nbr, _w, float(config.decoder_graph_lambda))
     logger.info('Model:\n%s', model)
     logger.info('Device: %s', config.device_torch)
 
