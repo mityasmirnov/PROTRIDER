@@ -204,16 +204,24 @@ def _spill_iteration(long_df: pd.DataFrame, agg_dir: Path, iteration_index: int)
 
 def _summarize_stability_blocks(agg_dir: Path, baseline_summary: pd.DataFrame, n_runs_requested: int, n_runs_completed: int) -> pd.DataFrame:
     """Same statistics as _summarize_stability, computed one protein block at a time (cells never cross blocks), then merged with the baseline."""
+    # The baseline merge is done per block too (keys never cross blocks), so peak memory is one block, not the whole long table.
+    base_blocks = _protein_block(baseline_summary["proteinID"])
     parts = []
     for b in range(N_AGG_BLOCKS):
         files = sorted(agg_dir.glob(f"b{b:02d}_it*.parquet"))
         if not files:
             continue
-        parts.append(_stability_table(pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)))
+        stab = _stability_table(pd.concat([pd.read_parquet(f) for f in files], ignore_index=True))
+        parts.append(_finish_stability(stab, baseline_summary[base_blocks == b], n_runs_requested, n_runs_completed))
     if not parts:
         raise RuntimeError("no stability iterations on disk")
-    stability = pd.concat(parts, ignore_index=True)
-    return _finish_stability(stability, baseline_summary, n_runs_requested, n_runs_completed)
+    # baseline cells in blocks with no iteration file (rare: tiny cohorts) still need their rows
+    seen = {int(f.name[1:3]) for f in agg_dir.glob("b*_it*.parquet")}
+    for b in set(range(N_AGG_BLOCKS)) - seen:
+        rest = baseline_summary[base_blocks == b]
+        if len(rest):
+            parts.append(_finish_stability(pd.DataFrame(columns=["sampleID", "proteinID", "BS_N_OBSERVED", "PROTEIN_outlier_call_count"]), rest, n_runs_requested, n_runs_completed))
+    return pd.concat(parts, ignore_index=True)
 
 
 def _read_sample_ids(config: ProtriderConfig) -> List[str]:
@@ -469,7 +477,6 @@ def _finish_stability(stability: pd.DataFrame, baseline_summary: pd.DataFrame, n
     baseline_keys = _build_baseline_table(baseline_summary)
     stability["BS_N_RUNS_REQUESTED"] = n_runs_requested
     stability["BS_N_RUNS_COMPLETED"] = n_runs_completed
-    stability = _apply_bs_denominators(stability, n_runs_completed)
 
     logger.info("Merging stability table with full-cohort baseline...")
     merged = stability.merge(
@@ -495,7 +502,7 @@ def _finish_stability(stability: pd.DataFrame, baseline_summary: pd.DataFrame, n
 
 def _apply_bs_denominators(df: pd.DataFrame, n_runs_completed: int) -> pd.DataFrame:
     """Compute BS counters and call rates using completed (not requested) runs."""
-    out = df.copy()
+    out = df
     out["BS_N_MISSING"] = out["BS_N_RUNS_COMPLETED"] - out["BS_N_OBSERVED"]
     out["BS_OBSERVED_FRACTION"] = out["BS_N_OBSERVED"] / out["BS_N_RUNS_COMPLETED"]
     out["PROTEIN_outlier_call_rate"] = (
