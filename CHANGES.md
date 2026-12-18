@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Encoder weights in the latent export** (`latent_protein_weights_encoder.csv`, proteins x q) next to the sample embeddings and the decoder loadings; with OUTRIDER's names, H = latent_samples, D = latent_protein_loadings_decoder, E = latent_protein_weights_encoder.
+
 ### Changed
 
 - **`n_jobs: -1` is capped** at `PROTRIDER_MAX_JOBS` (default 8). On a 96-core server, 'all cores' started about 100 loky worker processes, and a default run was killed under a memory-limited scope. Explicit values are kept.
