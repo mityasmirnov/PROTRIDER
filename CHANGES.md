@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **`n_jobs: -1` is capped** at `PROTRIDER_MAX_JOBS` (default 8). On a 96-core server, 'all cores' started about 100 loky worker processes, and a default run was killed under a memory-limited scope. Explicit values are kept.
+
 ### Added
 
 - **Stratified subsampling for confidence intervals** (`cohort_stability_strata: <sample-annotation column>`, e.g. the TMT mix or batch): each subsample drops the same share within every stratum (largest-remainder allocation, at least one sample kept per stratum). Random subsampling stays the default. In an outlier-injection study, random and mix-stratified 80 % subsamples gave the most informative intervals.
