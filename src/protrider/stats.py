@@ -58,6 +58,14 @@ class FitParameters:
         df = pd.DataFrame(self.to_dict())
         df.to_csv(Path(out_dir) / 'fit_parameters.csv', index=False)
 
+
+def _jobs(n_jobs):
+    """joblib workers: -1 ('all cores') is capped at PROTRIDER_MAX_JOBS (default 8), so a 96-core server does not start ~100 processes."""
+    import os
+    if n_jobs is None or int(n_jobs) == -1:
+        return max(1, min(int(os.environ.get("PROTRIDER_MAX_JOBS", 8)), os.cpu_count() or 1))
+    return int(n_jobs)
+
 def robust_outlier_mask(x, trim_z=4.0):
     """Cells that a robust standardisation (per column: median, 1.4826 * MAD) puts beyond +-trim_z.
     Used to keep gross outliers out of the distribution fit; NaN cells are never flagged."""
@@ -222,7 +230,7 @@ def _fit_t(res, max_df=100000, n_jobs=-1, use_common_df=True):
 
     # First pass: Fit the degree of freedom for each column of the data matrix
     ## if pv is too large, replace with np.nan --> it means it did not converge
-    results = Parallel(n_jobs=n_jobs)(delayed(first_pass)(j) for j in tqdm.trange(res.shape[1]))
+    results = Parallel(n_jobs=_jobs(n_jobs))(delayed(first_pass)(j) for j in tqdm.trange(res.shape[1]))
     if use_common_df:
         # Initialize variables
         df = np.full(res.shape[1], np.nan, dtype=np.float64)  # Array to store degrees of freedom
@@ -250,7 +258,7 @@ def _fit_t(res, max_df=100000, n_jobs=-1, use_common_df=True):
         sigma = np.full(res.shape[1], np.nan, dtype=np.float64)
         df = np.full(res.shape[1], df0, dtype=np.float64)
         # Second pass, fit distribution now using df
-        results = Parallel(n_jobs=n_jobs)(delayed(second_pass)(j) for j in tqdm.trange(res.shape[1]))
+        results = Parallel(n_jobs=_jobs(n_jobs))(delayed(second_pass)(j) for j in tqdm.trange(res.shape[1]))
         for j, _mu, _sigma in results:
             mu[j] = _mu
             sigma[j] = _sigma
@@ -295,7 +303,7 @@ def get_pv_t(res, sigma, mu, df, how='two-sided', n_jobs=-1):
 
     pv_t = np.full_like(res, np.nan, dtype=np.float64)  # Matrix to store p-values
     z_scores = np.full_like(res, np.nan, dtype=np.float64)  # Matrix to store z-scores
-    results = Parallel(n_jobs=n_jobs)(delayed(process_column_with_df)(j) for j in tqdm.trange(res.shape[1]))
+    results = Parallel(n_jobs=_jobs(n_jobs))(delayed(process_column_with_df)(j) for j in tqdm.trange(res.shape[1]))
     for j, pv, z in results:
         pv_t[:, j] = pv
         z_scores[:, j] = z

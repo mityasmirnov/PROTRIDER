@@ -140,6 +140,10 @@ class ProtriderConfig:
     cohort_stability_seed: Optional[int] = None
     cohort_stability_require_oht: bool = True
     cohort_stability_save_iteration_files: bool = False
+    # Stratified subsampling: name of a sample-annotation column (e.g. the TMT mix or batch). Each subsample then drops the same share of samples
+    # within every stratum (largest-remainder allocation, at least one sample kept per stratum), so every batch stays represented.
+    # None = simple random subsampling (default).
+    cohort_stability_strata: Optional[str] = None
 
     # Optional exports (disabled in cohort stability iterations for speed)
     export_latent_space: bool = True
