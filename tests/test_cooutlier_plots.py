@@ -57,37 +57,36 @@ def _write_cooutlier_csvs(out_dir):
         ).to_csv(out_dir / name, index=False)
 
 
-def test_plot_cooutlier_patient_similarity_creates_png(tmp_path):
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    _write_cooutlier_csvs(out_dir)
+class TestCooutlierPlots:
+    def test_plot_cooutlier_patient_similarity_creates_png(self, tmp_path):
+        out_dir = tmp_path / "out"
+        out_dir.mkdir()
+        _write_cooutlier_csvs(out_dir)
 
-    result = plots.plot_cooutlier_patient_similarity(str(out_dir))
-    png = out_dir / "plots" / "cooutlier_patient_similarity_heatmap.png"
-    assert png.exists()
-    assert result is not None
+        result = plots.plot_cooutlier_patient_similarity(str(out_dir))
+        png = out_dir / "plots" / "cooutlier_patient_similarity_heatmap.png"
+        assert png.exists()
+        assert result is not None
 
+    def test_plot_cooutlier_embeddings_create_png(self, tmp_path):
+        out_dir = tmp_path / "out"
+        out_dir.mkdir()
+        _write_cooutlier_csvs(out_dir)
 
-def test_plot_cooutlier_embeddings_create_png(tmp_path):
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    _write_cooutlier_csvs(out_dir)
+        assert plots.plot_cooutlier_patient_pca(str(out_dir)) is not None
+        assert (out_dir / "plots" / "cooutlier_patient_pca.png").exists()
 
-    assert plots.plot_cooutlier_patient_pca(str(out_dir)) is not None
-    assert (out_dir / "plots" / "cooutlier_patient_pca.png").exists()
+        assert plots.plot_cooutlier_patient_umap(str(out_dir)) is not None
+        assert (out_dir / "plots" / "cooutlier_patient_umap.png").exists()
 
-    assert plots.plot_cooutlier_patient_umap(str(out_dir)) is not None
-    assert (out_dir / "plots" / "cooutlier_patient_umap.png").exists()
+        assert plots.plot_cooutlier_patient_tsne(str(out_dir)) is not None
+        assert (out_dir / "plots" / "cooutlier_patient_tsne.png").exists()
 
-    assert plots.plot_cooutlier_patient_tsne(str(out_dir)) is not None
-    assert (out_dir / "plots" / "cooutlier_patient_tsne.png").exists()
+    def test_cooutlier_plots_missing_files_return_none(self, tmp_path):
+        out_dir = tmp_path / "empty"
+        out_dir.mkdir()
 
-
-def test_cooutlier_plots_missing_files_return_none(tmp_path):
-    out_dir = tmp_path / "empty"
-    out_dir.mkdir()
-
-    assert plots.plot_cooutlier_patient_similarity(str(out_dir)) is None
-    assert plots.plot_cooutlier_patient_pca(str(out_dir)) is None
-    assert plots.plot_cooutlier_patient_umap(str(out_dir)) is None
-    assert plots.plot_cooutlier_patient_tsne(str(out_dir)) is None
+        assert plots.plot_cooutlier_patient_similarity(str(out_dir)) is None
+        assert plots.plot_cooutlier_patient_pca(str(out_dir)) is None
+        assert plots.plot_cooutlier_patient_umap(str(out_dir)) is None
+        assert plots.plot_cooutlier_patient_tsne(str(out_dir)) is None

@@ -61,55 +61,52 @@ def _write_patient_csvs(out_dir):
     ).to_csv(out_dir / "patient_latent_tsne.csv", index=False)
 
 
-def test_plot_patient_similarity_creates_png(tmp_path):
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    _write_patient_csvs(out_dir)
+class TestPatientSimilarityPlots:
+    def test_plot_patient_similarity_creates_png(self, tmp_path):
+        out_dir = tmp_path / "out"
+        out_dir.mkdir()
+        _write_patient_csvs(out_dir)
 
-    result = plots.plot_patient_similarity(str(out_dir))
-    png = out_dir / "plots" / "patient_similarity_heatmap.png"
-    assert png.exists()
-    assert result is not None
+        result = plots.plot_patient_similarity(str(out_dir))
+        png = out_dir / "plots" / "patient_similarity_heatmap.png"
+        assert png.exists()
+        assert result is not None
 
+    def test_plot_patient_latent_pca_creates_png(self, tmp_path):
+        out_dir = tmp_path / "out"
+        out_dir.mkdir()
+        _write_patient_csvs(out_dir)
 
-def test_plot_patient_latent_pca_creates_png(tmp_path):
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    _write_patient_csvs(out_dir)
+        result = plots.plot_patient_latent_pca(str(out_dir))
+        png = out_dir / "plots" / "patient_latent_pca.png"
+        assert png.exists()
+        assert result is not None
 
-    result = plots.plot_patient_latent_pca(str(out_dir))
-    png = out_dir / "plots" / "patient_latent_pca.png"
-    assert png.exists()
-    assert result is not None
+    def test_plot_patient_latent_umap_creates_png(self, tmp_path):
+        out_dir = tmp_path / "out"
+        out_dir.mkdir()
+        _write_patient_csvs(out_dir)
 
+        result = plots.plot_patient_latent_umap(str(out_dir))
+        png = out_dir / "plots" / "patient_latent_umap.png"
+        assert png.exists()
+        assert result is not None
 
-def test_plot_patient_latent_umap_creates_png(tmp_path):
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    _write_patient_csvs(out_dir)
+    def test_plot_patient_latent_tsne_creates_png(self, tmp_path):
+        out_dir = tmp_path / "out"
+        out_dir.mkdir()
+        _write_patient_csvs(out_dir)
 
-    result = plots.plot_patient_latent_umap(str(out_dir))
-    png = out_dir / "plots" / "patient_latent_umap.png"
-    assert png.exists()
-    assert result is not None
+        result = plots.plot_patient_latent_tsne(str(out_dir))
+        png = out_dir / "plots" / "patient_latent_tsne.png"
+        assert png.exists()
+        assert result is not None
 
+    def test_plots_return_none_when_files_missing(self, tmp_path):
+        out_dir = tmp_path / "empty"
+        out_dir.mkdir()
 
-def test_plot_patient_latent_tsne_creates_png(tmp_path):
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    _write_patient_csvs(out_dir)
-
-    result = plots.plot_patient_latent_tsne(str(out_dir))
-    png = out_dir / "plots" / "patient_latent_tsne.png"
-    assert png.exists()
-    assert result is not None
-
-
-def test_plots_return_none_when_files_missing(tmp_path):
-    out_dir = tmp_path / "empty"
-    out_dir.mkdir()
-
-    assert plots.plot_patient_similarity(str(out_dir)) is None
-    assert plots.plot_patient_latent_pca(str(out_dir)) is None
-    assert plots.plot_patient_latent_umap(str(out_dir)) is None
-    assert plots.plot_patient_latent_tsne(str(out_dir)) is None
+        assert plots.plot_patient_similarity(str(out_dir)) is None
+        assert plots.plot_patient_latent_pca(str(out_dir)) is None
+        assert plots.plot_patient_latent_umap(str(out_dir)) is None
+        assert plots.plot_patient_latent_tsne(str(out_dir)) is None

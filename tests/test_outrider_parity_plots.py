@@ -78,76 +78,71 @@ def parity_outdir(tmp_path):
     return out_dir
 
 
-def test_plot_volcano_creates_png(parity_outdir):
-    result = plots.plot_volcano(str(parity_outdir), sample_id="s0")
-    png = parity_outdir / "plots" / "volcano.png"
-    assert png.exists()
-    assert png.stat().st_size > 0
-    assert result is not None
+class TestOutriderParityPlots:
+    def test_plot_volcano_creates_png(self, parity_outdir):
+        result = plots.plot_volcano(str(parity_outdir), sample_id="s0")
+        png = parity_outdir / "plots" / "volcano.png"
+        assert png.exists()
+        assert png.stat().st_size > 0
+        assert result is not None
 
+    def test_plot_volcano_zscore_metric(self, parity_outdir):
+        result = plots.plot_volcano(
+            str(parity_outdir), sample_id="s0", y_metric="zscore"
+        )
+        assert (parity_outdir / "plots" / "volcano.png").exists()
+        assert result is not None
 
-def test_plot_volcano_zscore_metric(parity_outdir):
-    result = plots.plot_volcano(
-        str(parity_outdir), sample_id="s0", y_metric="zscore"
-    )
-    assert (parity_outdir / "plots" / "volcano.png").exists()
-    assert result is not None
+    def test_plot_intensity_rank_creates_png(self, parity_outdir):
+        result = plots.plot_intensity_rank(str(parity_outdir), protein_id="p0")
+        png = parity_outdir / "plots" / "intensity_rank.png"
+        assert png.exists()
+        assert png.stat().st_size > 0
+        assert result is not None
 
+    def test_plot_gene_sample_heatmap_creates_pngs(self, parity_outdir):
+        raw_plot, norm_plot = plots.plot_gene_sample_heatmap(
+            str(parity_outdir), n_proteins=6
+        )
+        raw_png = parity_outdir / "plots" / "gene_sample_heatmap_raw.png"
+        norm_png = parity_outdir / "plots" / "gene_sample_heatmap_normalized.png"
+        assert raw_png.exists() and raw_png.stat().st_size > 0
+        assert norm_png.exists() and norm_png.stat().st_size > 0
+        assert raw_plot is not None
+        assert norm_plot is not None
 
-def test_plot_intensity_rank_creates_png(parity_outdir):
-    result = plots.plot_intensity_rank(str(parity_outdir), protein_id="p0")
-    png = parity_outdir / "plots" / "intensity_rank.png"
-    assert png.exists()
-    assert png.stat().st_size > 0
-    assert result is not None
+    def test_plot_cv_before_after_creates_png(self, parity_outdir):
+        result = plots.plot_cv_before_after(str(parity_outdir))
+        png = parity_outdir / "plots" / "cv_before_after.png"
+        assert png.exists()
+        assert png.stat().st_size > 0
+        assert result is not None
 
+    def test_parity_plots_missing_summary_return_none(self, tmp_path):
+        out_dir = tmp_path / "empty"
+        out_dir.mkdir()
+        assert plots.plot_volcano(str(out_dir)) is None
+        assert plots.plot_intensity_rank(str(out_dir)) is None
 
-def test_plot_gene_sample_heatmap_creates_pngs(parity_outdir):
-    raw_plot, norm_plot = plots.plot_gene_sample_heatmap(
-        str(parity_outdir), n_proteins=6
-    )
-    raw_png = parity_outdir / "plots" / "gene_sample_heatmap_raw.png"
-    norm_png = parity_outdir / "plots" / "gene_sample_heatmap_normalized.png"
-    assert raw_png.exists() and raw_png.stat().st_size > 0
-    assert norm_png.exists() and norm_png.stat().st_size > 0
-    assert raw_plot is not None
-    assert norm_plot is not None
+    def test_parity_plots_accept_in_memory_frames(self, tmp_path):
+        out_dir = tmp_path / "mem"
+        out_dir.mkdir()
+        summary, samples, proteins = _write_summary(out_dir)
+        raw, expected, resid = _write_matrices(out_dir, samples, proteins)
 
-
-def test_plot_cv_before_after_creates_png(parity_outdir):
-    result = plots.plot_cv_before_after(str(parity_outdir))
-    png = parity_outdir / "plots" / "cv_before_after.png"
-    assert png.exists()
-    assert png.stat().st_size > 0
-    assert result is not None
-
-
-def test_parity_plots_missing_summary_return_none(tmp_path):
-    out_dir = tmp_path / "empty"
-    out_dir.mkdir()
-    assert plots.plot_volcano(str(out_dir)) is None
-    assert plots.plot_intensity_rank(str(out_dir)) is None
-
-
-def test_parity_plots_accept_in_memory_frames(tmp_path):
-    out_dir = tmp_path / "mem"
-    out_dir.mkdir()
-    summary, samples, proteins = _write_summary(out_dir)
-    raw, expected, resid = _write_matrices(out_dir, samples, proteins)
-
-    assert plots.plot_volcano(
-        str(out_dir), sample_id="s0", protrider_summary=summary
-    ) is not None
-    assert plots.plot_intensity_rank(
-        str(out_dir), protein_id="p0", protrider_summary=summary
-    ) is not None
-    raw_plot, norm_plot = plots.plot_gene_sample_heatmap(
-        str(out_dir),
-        n_proteins=5,
-        processed_input=raw.reset_index(),
-        output_data=expected.reset_index(),
-    )
-    assert raw_plot is not None and norm_plot is not None
-    assert plots.plot_cv_before_after(
-        str(out_dir), processed_input=raw, residuals=resid
-    ) is not None
+        assert plots.plot_volcano(
+            str(out_dir), sample_id="s0", protrider_summary=summary
+        ) is not None
+        assert plots.plot_intensity_rank(
+            str(out_dir), protein_id="p0", protrider_summary=summary
+        ) is not None
+        raw_plot, norm_plot = plots.plot_gene_sample_heatmap(
+            str(out_dir),
+            n_proteins=5,
+            processed_input=raw.reset_index(),
+            output_data=expected.reset_index(),
+        )
+        assert raw_plot is not None and norm_plot is not None
+        assert plots.plot_cv_before_after(
+            str(out_dir), processed_input=raw, residuals=resid
+        ) is not None
