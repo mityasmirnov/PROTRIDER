@@ -438,7 +438,9 @@ def _run_single_stability_iteration(
         result.save(iter_config.out_dir, format="wide")
         result.save(iter_config.out_dir, format="long", include_all=True)
     long_df = result.to_long_df(include_all=True)
-    cols = STABILITY_METRIC_COLUMNS + [c for c in ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS if c in long_df.columns]
+    if "PROTEIN_PADJ_ROBUST" in long_df.columns:
+        long_df["PROTEIN_outlier_robust"] = long_df["PROTEIN_PADJ_ROBUST"] <= config.outlier_threshold
+    cols = STABILITY_METRIC_COLUMNS + [c for c in ROBUST_METRIC_COLUMNS + ["PROTEIN_outlier_robust"] + NORM_METRIC_COLUMNS if c in long_df.columns]
     return long_df[cols].copy()
 
 
@@ -466,6 +468,8 @@ def _stability_table(combined) -> pd.DataFrame:
     )
 
     agg_parts = [bs_n_observed, outlier_count]
+    if "PROTEIN_outlier_robust" in combined.columns:  # call rate of the robust null; PROTEIN_outlier only follows the main null
+        agg_parts.append((grouped["PROTEIN_outlier_robust"].sum() / bs_n_observed).rename("PROTEIN_outlier_robust_call_rate"))
     for col in ["PROTEIN_FC", "PROTEIN_LOG2FC", "PROTEIN_ZSCORE", "PROTEIN_PVALUE", "PROTEIN_PADJ"] + [
             c for c in ROBUST_METRIC_COLUMNS + NORM_METRIC_COLUMNS if c in combined.columns]:
         agg_parts.append(_metric_stability_table(grouped[col], col))
@@ -571,7 +575,7 @@ def merge_confidence_intervals(long_df: pd.DataFrame, bs_summary: pd.DataFrame) 
     keep = ["sampleID", "proteinID"]
     for m in CI_METRICS:
         keep += [c for c in (f"{m}_median", f"{m}_q025", f"{m}_q975") if c in bs_summary.columns]
-    keep += [c for c in ("PROTEIN_outlier_call_rate", "BS_N_OBSERVED", "BS_N_RUNS_COMPLETED") if c in bs_summary.columns]
+    keep += [c for c in ("PROTEIN_outlier_call_rate", "PROTEIN_outlier_robust_call_rate", "BS_N_OBSERVED", "BS_N_RUNS_COMPLETED") if c in bs_summary.columns]
     ci = bs_summary[keep].copy()
     out = long_df.copy()
     out["sampleID"] = out["sampleID"].astype(str)

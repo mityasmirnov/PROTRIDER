@@ -251,6 +251,7 @@ class Result:
         "PROTEIN_outlier_call_rate": "share of subsamples in which the cell is called (padj <= threshold), among subsamples containing the sample",
         "BS_N_OBSERVED, BS_N_RUNS_COMPLETED": "subsamples containing the sample / subsamples run",
         "STABLE_CALL": "call_rate >= 0.8 (stable); empty without confidence intervals",
+        "PROTEIN_outlier_robust_call_rate, STABLE_CALL_ROBUST": "the same two values for the calls of the robust null (PROTEIN_PADJ_ROBUST; only with robust_fit). Both describe refits on other samples of the same measurement, not a repeated measurement",
     }
 
     def to_full_df(self, tiers=(0.3, 0.5, 0.7), padj_cut=0.1, ci: Optional[pd.DataFrame] = None, stable_rate=0.8) -> pd.DataFrame:
@@ -293,6 +294,8 @@ class Result:
             out = merge_confidence_intervals(out, ci)
             if "PROTEIN_outlier_call_rate" in out:
                 out["STABLE_CALL"] = out["PROTEIN_outlier_call_rate"].ge(stable_rate).where(out["PROTEIN_outlier_call_rate"].notna())
+            if "PROTEIN_outlier_robust_call_rate" in out:
+                out["STABLE_CALL_ROBUST"] = out["PROTEIN_outlier_robust_call_rate"].ge(stable_rate).where(out["PROTEIN_outlier_robust_call_rate"].notna())
         return out
 
     def save_full(self, path: str, **kw) -> pd.DataFrame:
