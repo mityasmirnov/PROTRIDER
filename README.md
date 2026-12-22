@@ -20,10 +20,15 @@ Have a look at our [paper](https://doi.org/10.1093/bioinformatics/btaf628) for i
   - [📤 Output](#-output)
   - [🧪 Test locally](#-test-locally)
   - [▶️ Run](#️-run)
+  - [Device and precision](#device-and-precision)
+- [Inputs and outputs](#inputs-and-outputs)
+- [Data sources](#data-sources)
+- [Benchmarks](#benchmarks)
 - [🛠️ Developers](#️-developers)
 - [📄 License](#-license)
 - [📚 Citation](#-citation)
 - [📑 References](#-references)
+- [Contact](#contact)
 
 </details>
 
@@ -76,7 +81,11 @@ protrider --help
 
 More information on conda environments can be found in [Conda's user guide](https://docs.conda.io/projects/conda/en/latest/user-guide/).
 
-To install this fork from GitHub (instead of PyPI), clone [mityasmirnov/PROTRIDER](https://github.com/mityasmirnov/PROTRIDER), then run `uv sync` or `pip install -e .` in the repository root.
+To install this fork from GitHub (instead of PyPI), clone [mityasmirnov/PROTRIDER](https://github.com/mityasmirnov/PROTRIDER), then run `uv sync` or `pip install -e .` in the repository root. `pip install protrider` installs upstream PROTRIDER without the additions listed above. For a reproducible install of the fork, pin a commit:
+
+```bash
+pip install "git+https://github.com/mityasmirnov/PROTRIDER@<commit>"
+```
 
 ## 📖 Usage
 
@@ -514,6 +523,44 @@ co_pca = co.pca_coordinates
 
 </details>
 
+### Device and precision
+
+- `device: gpu` (default) uses CUDA if available, else the CPU; `auto` picks CUDA, then Apple `mps`, then the CPU; `mps` forces the Apple GPU.
+- `dtype: float32` is the default; `dtype: float64` restores the former behaviour. `mps` has no float64, runs float32 and sets `PYTORCH_ENABLE_MPS_FALLBACK=1`. `likelihood: nb` always runs in float64 and not on `mps`.
+- `scripts/benchmark_device.py` reports fit time, largest |Δz| and call overlap against the float64 CPU fit on your data.
+
+## Inputs and outputs
+
+| | format | content |
+|---|---|---|
+| input: `input_intensities` | CSV, TSV or Parquet | proteins × samples (`input_format: proteins_as_columns` for the transpose), protein ids in the column `index_col`; raw intensities, missing = not measured. With `likelihood: nb`: raw counts, zeros are observations |
+| input: `sample_annotation` (optional) | CSV or TSV | one row per sample; covariates in `cov_used`, strata for subsampling in `cohort_stability_strata` |
+| output: `protrider_summary.csv` | long table | one row per sample and protein: z, p, adjusted p, fold change, outlier call |
+| output: wide tables | CSV | samples × proteins: `zscores.csv`, `pvals.csv`, `pvals_adj.csv`, `log2fc.csv`, … |
+| output: `protrider_full.parquet` (`full_output: true`) | Parquet | every cell with residual, null, detection, ranks, calls and intervals; column meanings in `protrider_full.parquet.columns.json` |
+
+All files are described under [Output](#-output).
+
+## Data sources
+
+| source | version | licence | redistributed here | link |
+|---|---|---|---|---|
+| Example proteomics table and annotation (`sample_data/`: 200 proteins, 64 samples with neutral names) | from upstream PROTRIDER, unchanged | MIT, as upstream | yes | [gagneurlab/PROTRIDER](https://github.com/gagneurlab/PROTRIDER) |
+| Clinical fibroblast proteomes (TMT) used in the benchmarks below | not public | – | no, summarised results only | – |
+
+## Benchmarks
+
+These numbers support the defaults of the fork. "10-plex" and "joint" are internal clinical fibroblast TMT cohorts (149 samples; all 10- and 11-plex samples together); only summaries are given.
+
+| question | data | result |
+|---|---|---|
+| Is float32 as good as float64? | 10-plex and joint cohort, 20 seeds | largest difference in recall, ROC / PR-AUC and rare-variant enrichment 0.0008; call Jaccard 0.9993 / 0.9994; one CPU fit 3.3 s instead of 18.7 s |
+| | `sample_data`, Apple M1 Pro, torch 2.9.1 | largest \|Δz\| 0.003 (CPU) and 0.001 (`mps`), the same 11 calls; `mps` is slower than the CPU on data this small (2.3 s and 0.1 s) |
+| Does centring the input (`center_input`) cost sensitivity? | 5 subsamples of 80 %, 10-plex and joint | known causal genes found as often (+0.3 / −0.6 points, confidence intervals include 0); 17–23 % fewer calls; calls shared within a TMT mix 22 % → 7 % (joint) |
+| Do intervals need new seeds or new subsamples? | 3 seeds × 3 subsamples, 500 and 800 samples | on the same samples the seed does not move z (SD 0.000); across subsamples the SD of z is 1.0–1.7. Use `confidence_intervals`, not re-seeding |
+
+The subsampling intervals describe how much a value depends on the other samples in the fit. They do not include the noise of a repeated measurement.
+
 ## 🛠️ Developers
 
 This project uses [`uv`](https://docs.astral.sh/uv/) for dependency management and development:
@@ -584,8 +631,8 @@ Methods and software this package uses:
 - Adam optimiser: Kingma DP, Ba J. Adam: a method for stochastic optimization. ICLR (2015). https://arxiv.org/abs/1412.6980
 - PyTorch: Paszke A, et al. PyTorch: an imperative style, high-performance deep learning library. NeurIPS (2019). https://arxiv.org/abs/1912.01703
 
-## Device and precision (Apple silicon patch, unverified on a Mac)
-`device: auto` picks cuda > mps > cpu (default stays `gpu` = cuda if available, else cpu); `device: mps` forces the Apple GPU. MPS has no float64, so it runs float32 (the default since 2026-12-07) and sets `PYTORCH_ENABLE_MPS_FALLBACK=1`; `likelihood: nb` is float64 only (not on mps). `dtype: float32` is the default on every device since 2026-12-07 (chosen after a non-inferiority benchmark); `dtype: float64` restores the former default. `scripts/benchmark_device.py` reports fit time, max |dz| and call overlap against the float64 CPU fit; CPU float64 vs float32 on a 148-sample fit: 18.7 s vs 3.3 s, max |dz| 0.018, call Jaccard 0.998. Checked on an Apple-silicon Mac (M1 Pro, torch 2.9.1) with `scripts/benchmark_device.py` on `sample_data`, against cpu float64: cpu float32 max |dz| 0.003, mps float32 max |dz| 0.001, the same 11 calls (Jaccard 1.000). On data this small mps is slower than the CPU (2.3 s vs 0.1 s); it may pay off only for large cohorts, which has not been timed.
+## Contact
 
-## Confidence intervals: subsample, don't re-seed
-With the same samples, the seed does not move z (3 seeds x 3 subsamples, 21 genes, N 500 / 800: seed SD of z 0.000, calls agree 100 %; subsample SD 1.0-1.7; outlier-injection study, 2026-12-08). Intervals for z, p, padj and FC should therefore come from cohort subsampling (`cohort_stability` / `--confidence-intervals`); random or mix-stratified 80 % subsamples gave the most informative intervals in that study (random 50 % mostly adds noise; a heterogeneity-maximising medoid selection under-covers).
+Questions about the additions of this fork: [Dmitrii Smirnov](https://orcid.org/0000-0002-5802-844X). Questions about PROTRIDER itself: [upstream issues](https://github.com/gagneurlab/PROTRIDER/issues).
+
+Fork additions by Dmitrii Smirnov.

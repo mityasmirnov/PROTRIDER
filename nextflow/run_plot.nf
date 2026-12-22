@@ -2,7 +2,7 @@
 
 nextflow.enable.dsl = 2
 
-// Named workflow + processes for include from COWRD umbrella (no entry workflow).
+// Named workflow + processes to include from another workflow (no entry workflow).
 
 process PREPARE_CONFIG {
     tag "config"
