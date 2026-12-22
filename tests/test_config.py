@@ -514,7 +514,7 @@ class TestConfigDefaults:
 
 
 def test_dtype_default_float32_and_nb_float64():
-    """Owner decision 2026-12-07: float32 is the default precision; the NB likelihood keeps float64."""
+    """float32 is the default precision; the NB likelihood keeps float64."""
     import torch
     from protrider.config import ProtriderConfig
     c = ProtriderConfig(out_dir="/tmp/x", input_intensities="x.tsv", device="cpu")

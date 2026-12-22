@@ -20,7 +20,7 @@ confirmation before any real or synthetic-control run.
    complex's eigengene from the rest of the proteome, the complex analogue
    of Scripts/ml_harness/cross_modal.py's Arm C.
 4. carrier_excluded_fit_residuals   — stats.fit_residuals() restricted to a
-   reference subset (an EVAdb carrier-exclusion list, once available).
+   reference subset (a carrier-exclusion list, once available).
 5. robust_reference_null           — median/MAD null, optionally
    reference-only ("do not fit the null on all residuals").
 
@@ -205,8 +205,8 @@ def carrier_excluded_fit_residuals(
     """
     stats.fit_residuals() restricted to non-carrier rows (docs/19 §5.4
     "genotype-/label-aware reference"). The carrier-exclusion list itself
-    (solved-in-G, rare protein-altering/biallelic in G or assembly factors,
-    + relatives) must come from a frozen EVAdb snapshot — this function does
+    (samples with a known or suspected defect in the gene, and their relatives)
+    must come from a frozen annotation — this function does
     not invent one; callers pass it in explicitly.
     """
     excluded = set(excluded_sample_ids)

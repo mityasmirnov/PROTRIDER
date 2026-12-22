@@ -5,7 +5,7 @@ Minimal Nextflow workflow that runs `protrider run` then `protrider plot all` on
 Layout:
 
 - `main.nf` — standalone entry (anonymous workflow)
-- `run_plot.nf` — processes + named workflow `PROTRIDER_RUN_PLOT` for include from COWRD umbrella
+- `run_plot.nf` — processes + named workflow `PROTRIDER_RUN_PLOT` to include from another workflow
 
 ## Requirements
 

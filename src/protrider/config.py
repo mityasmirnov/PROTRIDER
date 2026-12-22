@@ -93,7 +93,7 @@ class ProtriderConfig:
     verbose: bool = False
     # "gpu" = cuda when available else cpu (unchanged default); "auto" = cuda > mps > cpu; "mps" = Apple GPU (float32 only, unverified without a Mac)
     device: Literal["gpu", "cpu", "auto", "mps"] = "gpu"
-    # "float32" (default since 2026-12-07, owner decision after the non-inferiority benchmark: same calls, |dz| <= 0.03) or "float64" (the former default;
+    # "float32" (default, after a non-inferiority benchmark: same calls, |dz| <= 0.03) or "float64" (the former default;
     # always used for likelihood="nb", whose dispersion fit needs it)
     dtype: Literal["float64", "float32"] = "float32"
     n_jobs: int = -1  # Number of parallel jobs, -1 means using all processors

@@ -1,4 +1,4 @@
-"""Fit arms for unsupervised diagnosis (prereg PROTRIDER_UNSUPERVISED_ARMS_PREREG_2026-12-09 in cowrd).
+"""Fit arms for unsupervised diagnosis.
 
 A0   plain run (OHT q).
 A1   leave-cluster-out cross-fit: clusters of samples with similar A0 outlier profiles are held out together, so a
