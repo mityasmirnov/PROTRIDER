@@ -1,5 +1,5 @@
 # ============================================================
-# PROTRIDER dev config for omicsDiagnostics
+# PROTRIDER development config
 # ============================================================
 
 # Path to output directory to store result files.
@@ -16,7 +16,7 @@ input_intensities:
 sample_annotation:
 
 # Input matrix format.
-# omicsDiagnostics writes proteins/genes as rows and samples as columns.
+# Input with proteins/genes as rows and samples as columns.
 input_format: "proteins_as_rows"
 
 # Column name in the input file containing protein/gene IDs.

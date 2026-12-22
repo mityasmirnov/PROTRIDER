@@ -283,7 +283,7 @@ class Result:
                 if c in t: t[c] = t[c].astype(str)
         out = d.merge(e, on=["sampleID", "proteinID"], how="left").merge(dl, on=["sampleID", "proteinID"], how="left").merge(prot, on="proteinID", how="left")
         z, pa = out["PROTEIN_ZSCORE"].abs(), out["PROTEIN_PADJ"]
-        out["CALL_GENOME_WIDE"] = pa < padj_cut  # no |z| cut (in our data every padj < 0.1 cell already has |z| >= 3.2)
+        out["CALL_GENOME_WIDE"] = pa < padj_cut  # no |z| cut
         out["CALL_NOMINAL"] = z >= 1.96
         info = self.run_info or {}
         out["Q"] = self.q
