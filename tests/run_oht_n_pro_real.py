@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """
-End-to-end PROTRIDER run on omicsDiagnostics real data.
+End-to-end PROTRIDER run on your own data (manual check, not collected by pytest).
 
 Exercises cohort stability, patient embeddings, co-outlier analysis, and all
-plot CLI commands. Intended for M1 Mac (device=cpu).
+plot CLI commands. Runs on the CPU.
 
 Usage:
-  conda run -n omicsDiagnosticsDev python tests/run_oht_n_pro_real.py
-  conda run -n omicsDiagnosticsDev python tests/run_oht_n_pro_real.py --smoke
+  python tests/run_oht_n_pro_real.py --intensities X.tsv --annotation A.tsv --out-dir OUT [--smoke]
 """
 
 from __future__ import annotations
@@ -22,13 +21,6 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BASE_CONFIG = REPO_ROOT / "rwd" / "config_protrider_dev.yml"
-DEFAULT_INTENSITIES = Path(
-    "/Users/Mitya/Desktop/working/omicsDagnostics_data/processed_data/protrider/protrider_data.tsv"
-)
-DEFAULT_ANNOTATION = Path(
-    "/Users/Mitya/Desktop/working/omicsDagnostics_data/processed_data/protrider/protrider_annotation.tsv"
-)
-DEFAULT_OUT_DIR = Path("/Volumes/Transcend/prot/protrider_stability_dev")
 DEFAULT_CHECKPOINT_NAME = "model.pt"
 
 
@@ -36,13 +28,15 @@ def build_run_config(
     base_config_path: Path,
     out_dir: Path,
     *,
+    intensities: Path,
+    annotation: Path,
     smoke: bool,
 ) -> Path:
     config = yaml.safe_load(base_config_path.read_text())
 
     config["out_dir"] = str(out_dir)
-    config["input_intensities"] = str(DEFAULT_INTENSITIES)
-    config["sample_annotation"] = str(DEFAULT_ANNOTATION)
+    config["input_intensities"] = str(intensities)
+    config["sample_annotation"] = str(annotation)
     config["index_col"] = "geneID"
     config["input_format"] = "proteins_as_rows"
     config["find_q_method"] = "OHT"
@@ -90,13 +84,10 @@ def build_run_config(
 
 
 def protrider_bin() -> str:
-    for candidate in (
-        shutil.which("protrider"),
-        "/opt/miniconda3/envs/omicsDiagnosticsDev/bin/protrider",
-    ):
-        if candidate:
-            return candidate
-    raise FileNotFoundError("protrider CLI not found; activate omicsDiagnosticsDev")
+    cli = shutil.which("protrider")
+    if cli is None:
+        raise FileNotFoundError("protrider CLI not found; activate the environment it is installed in")
+    return cli
 
 
 def remove_stale_default_checkpoint(out_dir: Path) -> bool:
@@ -149,7 +140,9 @@ def assert_outputs(out_dir: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-config", type=Path, default=DEFAULT_BASE_CONFIG)
-    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--intensities", type=Path, required=True, help="proteins x samples table with a geneID column")
+    parser.add_argument("--annotation", type=Path, required=True, help="sample annotation table")
+    parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument(
         "--smoke",
         action="store_true",
@@ -164,8 +157,8 @@ def main() -> int:
 
     for path, label in [
         (args.base_config, "base config"),
-        (DEFAULT_INTENSITIES, "intensities"),
-        (DEFAULT_ANNOTATION, "annotation"),
+        (args.intensities, "intensities"),
+        (args.annotation, "annotation"),
     ]:
         if not path.exists():
             raise FileNotFoundError(f"{label} not found: {path}")
@@ -173,7 +166,9 @@ def main() -> int:
     if args.clean and args.out_dir.exists():
         shutil.rmtree(args.out_dir, ignore_errors=True)
 
-    run_config = build_run_config(args.base_config, args.out_dir, smoke=args.smoke)
+    run_config = build_run_config(
+        args.base_config, args.out_dir, intensities=args.intensities, annotation=args.annotation, smoke=args.smoke
+    )
     if remove_stale_default_checkpoint(args.out_dir):
         print(f"Removed stale default checkpoint: {args.out_dir / DEFAULT_CHECKPOINT_NAME}")
 

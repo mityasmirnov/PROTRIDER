@@ -1,4 +1,4 @@
-name: omicsDiagnosticsDev
+name: protrider_dev
 channels:
   - conda-forge
   - bioconda

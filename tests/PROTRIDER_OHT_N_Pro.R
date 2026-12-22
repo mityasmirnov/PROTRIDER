@@ -9,18 +9,25 @@ suppressPackageStartupMessages({
 })
 
 # ============================================================
-# Absolute paths — edit these
+# Paths come from environment variables (no defaults for the data):
+# PROTRIDER_INTENSITIES, PROTRIDER_ANNOTATION, PROTRIDER_OUT; optional PROTRIDER_REPO, PROTRIDER_CONDA_ENV
 # ============================================================
 
-conda_env <- "omicsDiagnosticsDev"
+env_path <- function(name, default = "") {
+  value <- Sys.getenv(name, unset = default)
+  if (value == "") stop("set the environment variable ", name)
+  value
+}
 
-repo_root <- "/Users/Mitya/Desktop/working/PROTRIDER"
+conda_env <- env_path("PROTRIDER_CONDA_ENV", "protrider_env")
+
+repo_root <- env_path("PROTRIDER_REPO", ".")
 base_config_path <- file.path(repo_root, "rwd", "config_protrider_dev.yml")
 
-input_intensities <- "/Users/Mitya/Desktop/working/omicsDagnostics_data/processed_data/protrider/protrider_data.tsv"
-sample_annotation <- "/Users/Mitya/Desktop/working/omicsDagnostics_data/processed_data/protrider/protrider_annotation.tsv"
+input_intensities <- env_path("PROTRIDER_INTENSITIES")
+sample_annotation <- env_path("PROTRIDER_ANNOTATION")
 
-out_dir <- "/Volumes/Transcend/prot/protrider_stability_dev"
+out_dir <- env_path("PROTRIDER_OUT")
  
 run_config_path <- file.path(out_dir, "config_protrider_stability_run.yaml")
 
@@ -85,7 +92,7 @@ config_list$out_dir <- out_dir
 config_list$input_intensities <- input_intensities
 config_list$sample_annotation <- sample_annotation
 
-# omicsDiagnostics input format:
+# Input format:
 # rows = proteins/genes, columns = samples, first column = geneID
 config_list$index_col <- "geneID"
 config_list$input_format <- "proteins_as_rows"
