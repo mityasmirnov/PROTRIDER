@@ -66,6 +66,22 @@ class TestFullOutput:
         m = d.dropna(subset=["PROTEIN_NORM_LOG2INT_q025", "PROTEIN_NORM_LOG2INT_q975"])
         assert len(m) and (m.PROTEIN_NORM_LOG2INT_q025 <= m.PROTEIN_NORM_LOG2INT_q975 + 1e-9).all()
 
+    def test_robust_call_rate(self, tmp_path):
+        """robust_fit: the robust call rate is the share of refits with robust padj <= threshold, and is not the main null's call rate."""
+        from unittest import mock
+        import protrider.stability as st
+        from tests.test_stability import _fast_stability_config, _make_stability_intensities
+        p = tmp_path / "intensities.tsv"; _make_stability_intensities(p, n_samples=40)
+        cfg = _fast_stability_config(tmp_path, p, cohort_stability=True, cohort_stability_n_runs=4, cohort_stability_min_runs=1, robust_fit=True, outlier_threshold=0.9)
+        res = run(cfg)[0]; seen = []; one = st._run_single_stability_iteration
+        with mock.patch.object(st, "_run_single_stability_iteration", side_effect=lambda **k: seen.append(one(**k)) or seen[-1].copy()):
+            bs = st.run_cohort_stability(cfg, res.to_long_df(include_all=True))
+        d = res.to_full_df(ci=bs).set_index(["sampleID", "proteinID"]); it = pd.concat(seen)
+        want = (it.PROTEIN_PADJ_ROBUST <= 0.9).groupby([it.sampleID.astype(str), it.proteinID.astype(str)]).mean()
+        got = d.PROTEIN_outlier_robust_call_rate.dropna(); assert len(got) == len(want) and np.allclose(got, want.reindex(got.index))
+        assert 0 < got.mean() < 1 and not np.allclose(got, d.PROTEIN_outlier_call_rate.reindex(got.index))
+        assert (d.STABLE_CALL_ROBUST.loc[got.index].astype(bool) == (got >= 0.8)).all()
+
     def test_trained_expectation_is_unbiased(self, tmp_path):
         """Regression (2026-12-10): best weights were copied after optimizer.step, so early stopping restored weights one Adam step past the best
         loss; with an uncentred input that step shifted every protein's expectation (median |null mean| 0.5 log2 on real data)."""
